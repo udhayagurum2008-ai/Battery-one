@@ -1,0 +1,6 @@
+{
+  "name": "Battery Guard",
+  "description": "Offline battery monitor displaying live charge level, temperature, voltage, current, and charging status.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

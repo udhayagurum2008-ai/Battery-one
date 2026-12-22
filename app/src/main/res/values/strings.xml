@@ -1,0 +1,239 @@
+<resources>
+    <string name="app_name">Battery Guard</string>
+    <string name="home_subtitle">Live battery monitor</string>
+    <string name="refresh_content_description">Refresh battery readings</string>
+    <string name="status_charging">Charging</string>
+    <string name="status_discharging">Discharging</string>
+    <string name="status_full">Full</string>
+    <string name="status_not_charging">Not charging</string>
+    <string name="status_unknown">Not available</string>
+    <string name="source_ac">AC charger</string>
+    <string name="source_usb">USB charger</string>
+    <string name="source_wireless">Wireless charger</string>
+    <string name="source_dock">Dock charger</string>
+    <string name="source_battery">On battery power</string>
+    <string name="source_unknown">Power source unavailable</string>
+    <string name="label_battery_level">Charge level</string>
+    <string name="label_temperature">Temperature</string>
+    <string name="label_voltage">Voltage</string>
+    <string name="label_current">Current</string>
+    <string name="label_status">Status</string>
+    <string name="label_power_source">Power source</string>
+    <string name="value_not_available">Not available</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_volts">V</string>
+    <string name="unit_millivolts">mV</string>
+    <string name="unit_milliamps">mA</string>
+    <string name="unit_percent">%</string>
+    <string name="temp_note_normal">Normal range</string>
+    <string name="temp_note_warm">Warm (%1$d°C or higher)</string>
+    <string name="temp_note_hot">Hot (%1$d°C or higher)</string>
+    <string name="temp_note_unavailable">Sensor not reported</string>
+    <string name="voltage_note_unavailable">Sensor not reported</string>
+    <string name="current_note_charging">Flowing into battery</string>
+    <string name="current_note_discharging">Drawing from battery</string>
+    <string name="current_note_idle">Zero net current</string>
+    <string name="current_note_unavailable">Not reported by device</string>
+    <string name="status_section_title">Battery details</string>
+    <string name="offline_badge">Offline • No ads • No internet</string>
+    <string name="phase_footer_note">Listens only to Android battery change events. No polling, wake locks, GPS, or internet.</string>
+    <string name="last_updated_prefix">Updated %1$s</string>
+    <string name="last_updated_waiting">Waiting for system reading…</string>
+    <string name="battery_gauge_cd">Battery level %1$s</string>
+    <string name="metric_card_cd">%1$s: %2$s</string>
+    <string name="current_signed_positive">+%1$s</string>
+    <string name="current_hint_unit">Instantaneous flow</string>
+    <string name="voltage_sub_mv">%1$d mV</string>
+    <string name="info_no_fake_values">Values not provided by your device hardware appear as “Not available”.</string>
+    <string name="no_battery_reading">No battery reading is currently available from this device.</string>
+    <string name="error_reading_battery">Could not read battery data from the system.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_usage">Usage</string>
+    <string name="nav_history">History</string>
+    <string name="nav_alerts">Alerts</string>
+    <string name="nav_health">Health</string>
+
+    <!-- Phase 2: Background Monitor -->
+    <string name="monitor_card_title">Background monitoring</string>
+    <string name="monitor_status_active">Active</string>
+    <string name="monitor_status_off">Paused</string>
+    <string name="monitor_desc_active">Listening for battery change events and saving charging sessions offline. Auto-restarts after reboot.</string>
+    <string name="monitor_desc_off">Turn on to record charging sessions and trigger alerts using battery change events only.</string>
+    <string name="monitor_action_start">Start</string>
+    <string name="monitor_action_stop">Stop</string>
+    <string name="monitor_notification_blocked">Notifications are turned off, so Android may hide alerts and the status notification. Charging sessions can still be saved.</string>
+    <string name="monitor_channel_name">Battery monitoring</string>
+    <string name="monitor_channel_description">Shows a quiet status notification while Battery Guard logs battery change events offline.</string>
+    <string name="monitor_notif_title">Battery Guard monitoring</string>
+    <string name="monitor_notif_waiting">Waiting for battery change event…</string>
+    <string name="monitor_notif_text_full">%1$s • %2$s • %3$s</string>
+    <string name="monitor_notif_text_no_temp">%1$s • %2$s</string>
+
+    <!-- Phase 2: Permission explanation -->
+    <string name="perm_notif_title">Why notifications are needed</string>
+    <string name="perm_notif_body">Android requires a small, quiet status notification so Battery Guard can stay active in the background, record charging sessions, and deliver your temperature, charge-limit, and daily summary alerts.\n\nNo ads or promotional alerts are ever sent. It listens only to Android battery change events — no constant checking, wake locks, GPS, or internet.\n\nIt also uses install-time vibration and boot permissions to buzz on critical alarms and restart monitoring after reboot.</string>
+    <string name="perm_notif_continue">Continue</string>
+    <string name="perm_notif_not_now">Not now</string>
+
+    <!-- Phase 2: Charging History -->
+    <string name="history_title">Charging history</string>
+    <string name="history_subtitle">Recorded locally on this device</string>
+    <string name="history_summary_sessions">%1$d sessions</string>
+    <string name="history_summary_events">%1$d changes saved</string>
+    <string name="history_clear_cd">Clear charging history</string>
+    <string name="history_clear_dialog_title">Clear charging history?</string>
+    <string name="history_clear_dialog_body">This removes all saved charging sessions and battery change logs from this device. This cannot be undone.</string>
+    <string name="history_clear_confirm">Clear</string>
+    <string name="history_clear_cancel">Cancel</string>
+    <string name="history_empty_title">No charging sessions yet</string>
+    <string name="history_empty_body">Turn on background monitoring and plug in your charger. Completed and active sessions will appear here automatically.</string>
+    <string name="history_active_badge">In progress</string>
+    <string name="history_label_start">Started</string>
+    <string name="history_label_stop">Stopped</string>
+    <string name="history_label_duration">Duration</string>
+    <string name="history_label_charge_range">Charge</string>
+    <string name="history_label_max_temp">Peak temp</string>
+    <string name="history_in_progress">In progress</string>
+    <string name="history_duration_hours_minutes">%1$d hr %2$d min</string>
+    <string name="history_duration_minutes">%1$d min</string>
+    <string name="history_duration_under_minute">&lt; 1 min</string>
+
+    <!-- Phase 3: Alerts -->
+    <string name="alerts_title">Alerts</string>
+    <string name="alerts_subtitle">Temperature and charge limits</string>
+    <string name="alerts_temp_section_title">Temperature protection</string>
+    <string name="alerts_temp_section_desc">Triggers while charging or discharging whenever your device reports temperature.</string>
+    <string name="alerts_warm_label">Warm warning</string>
+    <string name="alerts_warm_desc">Sends a notification: “Phone is warm, reduce use”</string>
+    <string name="alerts_hot_label">Overheat alarm</string>
+    <string name="alerts_hot_desc">Rings a loud alarm: “Too hot! Stop using and unplug the charger”</string>
+    <string name="alerts_limit_value_c">%1$d °C</string>
+    <string name="alerts_decrease_cd">Decrease %1$s</string>
+    <string name="alerts_increase_cd">Increase %1$s</string>
+    <string name="alerts_reset_defaults">Reset to 40 °C / 45 °C</string>
+    <string name="alerts_charge_section_title">Charge level alarms</string>
+    <string name="alerts_charge_section_desc">Rings once per charging session when the target level is reached.</string>
+    <string name="alerts_80_label">80% charge alarm</string>
+    <string name="alerts_80_desc">Helps reduce battery wear from frequent full charges.</string>
+    <string name="alerts_100_label">100% full alarm</string>
+    <string name="alerts_100_desc">Reminds you to unplug once charging is complete.</string>
+    <string name="alerts_test_section_title">Test notifications</string>
+    <string name="alerts_test_section_desc">Preview how alerts look and sound on your phone without waiting for a real threshold.</string>
+    <string name="alerts_test_warm_button">Test warm notice</string>
+    <string name="alerts_test_alarm_button">Test loud alarm</string>
+    <string name="alerts_monitor_off_title">Background monitoring is paused</string>
+    <string name="alerts_monitor_off_body">Turn on background monitoring so Battery Guard can watch battery events and trigger alerts automatically.</string>
+    <string name="alerts_notif_off_title">Notifications are turned off</string>
+    <string name="alerts_notif_off_body">Allow notifications so warm warnings and loud alarms can appear and ring.</string>
+    <string name="alerts_allow_notif_button">Allow notifications</string>
+    <string name="alerts_active_alarm_stop">Stop alarm</string>
+
+    <!-- Phase 3: Alert notification channels and messages -->
+    <string name="channel_warm_name">Warm temperature warnings</string>
+    <string name="channel_warm_desc">Notifies when battery temperature crosses your warm limit.</string>
+    <string name="channel_alarm_name">Critical battery alarms</string>
+    <string name="channel_alarm_desc">Rings a loud alarm when battery overheats or hits your charge target.</string>
+    <string name="notif_warm_title">Phone is warm, reduce use</string>
+    <string name="notif_warm_body">Battery temperature reached %1$s (limit: %2$d °C).</string>
+    <string name="notif_warm_test_body">Test warning — this is how warm alerts will appear.</string>
+    <string name="notif_hot_title">Too hot! Stop using and unplug the charger</string>
+    <string name="notif_hot_body">Battery temperature reached %1$s (limit: %2$d °C).</string>
+    <string name="notif_hot_test_body">Test alarm — tap Dismiss to silence.</string>
+    <string name="notif_charge_80_title">Battery reached 80%</string>
+    <string name="notif_charge_80_body">Current charge level is %1$d%%. You can unplug now to reduce wear.</string>
+    <string name="notif_charge_100_title">Battery fully charged (100%)</string>
+    <string name="notif_charge_100_body">Charging is complete. Unplug your charger when ready.</string>
+    <string name="notif_action_dismiss">Dismiss</string>
+
+    <!-- Phase 4: Usage and Cycles -->
+    <string name="usage_title">Usage &amp; cycles</string>
+    <string name="usage_subtitle">Daily activity and charge wear</string>
+    <string name="usage_refresh_cd">Refresh usage data</string>
+    <string name="usage_cycle_card_title">Cycle count</string>
+    <string name="usage_cycle_source_system">System hardware value (Android 14+)</string>
+    <string name="usage_cycle_source_install">Cycles since install (100% charged = 1 cycle)</string>
+    <string name="usage_cycle_install_progress">%1$d%% total charged since install</string>
+    <string name="usage_cycle_unit_plural">cycles</string>
+    <string name="usage_cycle_unit_singular">cycle</string>
+    <string name="usage_today_section_title">Today</string>
+    <string name="usage_stat_used_today">Battery used</string>
+    <string name="usage_stat_screen_on">Screen-on time</string>
+    <string name="usage_stat_times_charged">Times charged</string>
+    <string name="usage_stat_used_sub">From logged events</string>
+    <string name="usage_stat_screen_sub_usage">From Usage Access</string>
+    <string name="usage_stat_screen_sub_missing">Grant Usage Access</string>
+    <string name="usage_stat_charged_sub">Sessions started today</string>
+    <string name="usage_chart_title">7-day battery used</string>
+    <string name="usage_chart_subtitle">Total % drained per day from recorded battery events</string>
+    <string name="usage_chart_empty">No discharge data recorded in the past 7 days yet.</string>
+    <string name="usage_chart_cd">7-day battery usage bar chart</string>
+    <string name="usage_apps_title">App battery use</string>
+    <string name="usage_estimate_badge">Estimate</string>
+    <string name="usage_apps_subtitle">Estimated from foreground screen time today</string>
+    <string name="usage_apps_empty">No foreground app usage recorded yet today.</string>
+    <string name="usage_apps_no_drain_note">Screen time is shown below. Estimated % will appear once battery drain is logged today.</string>
+    <string name="usage_perm_title">Allow Usage Access</string>
+    <string name="usage_perm_body">To show screen-on time and estimate battery use per app, Battery Guard needs Android Usage Access.\n\nData is read strictly on this device to count app screen time and is never shared or uploaded.</string>
+    <string name="usage_perm_button">Allow Usage Access</string>
+    <string name="usage_perm_dialog_title">Why Usage Access is needed</string>
+    <string name="usage_perm_dialog_body">Battery Guard asks for Android Usage Access (PACKAGE_USAGE_STATS) solely to read today’s foreground screen time per app and overall screen-on time.\n\nIt uses this to display an offline “Estimate” of battery use per app. Nothing leaves your device, and you can turn it off anytime in Settings.</string>
+    <string name="usage_perm_dialog_open">Open Settings</string>
+    <string name="usage_perm_dialog_cancel">Not now</string>
+    <string name="usage_app_screen_time_format">Screen time: %1$s</string>
+    <string name="usage_app_est_percent">~%1$s%%</string>
+
+    <!-- Phase 5: Health and Finishing -->
+    <string name="health_title">Health &amp; settings</string>
+    <string name="health_subtitle">Capacity estimate, tips, and preferences</string>
+    <string name="health_rating_excellent">Excellent</string>
+    <string name="health_rating_good">Good</string>
+    <string name="health_rating_fair">Fair</string>
+    <string name="health_rating_poor">Poor</string>
+    <string name="health_rating_collecting">Collecting data</string>
+    <string name="health_collecting_samples">Collected %1$d of %2$d charge counter samples (at 50%%+ battery). Keep monitoring active while using or charging your phone.</string>
+    <string name="health_counter_unsupported">This device does not expose Android’s hardware charge counter, so current capacity cannot be estimated yet.</string>
+    <string name="health_need_capacity_title">Enter original battery capacity</string>
+    <string name="health_need_capacity_body">Check your phone’s official specs (for example, 4500 or 5000 mAh) so Battery Guard can compare it with the estimated current capacity.</string>
+    <string name="health_label_original">Original capacity</string>
+    <string name="health_label_estimated">Estimated current</string>
+    <string name="health_capacity_mah">%1$d mAh</string>
+    <string name="health_set_capacity_button">Set capacity</string>
+    <string name="health_edit_capacity_button">Edit</string>
+    <string name="health_dialog_title">Original battery capacity (mAh)</string>
+    <string name="health_dialog_hint">e.g. 5000</string>
+    <string name="health_dialog_error">Enter a valid value between 1000 and 15000 mAh.</string>
+    <string name="health_dialog_save">Save</string>
+    <string name="health_dialog_cancel">Cancel</string>
+    <string name="health_scale_note">Excellent 90%+ • Good 80–89% • Fair 70–79% • Poor below 70%</string>
+
+    <!-- Phase 5: Tips -->
+    <string name="tips_title">Battery care tips</string>
+    <string name="tip_1">Unplug around 80% when you do not need a full day’s charge to reduce long-term wear.</string>
+    <string name="tip_2">Avoid heavy gaming or fast charging when the phone feels warm (40°C or higher).</string>
+    <string name="tip_3">Try not to leave the battery draining to 0% or sitting at 100% overnight in hot places.</string>
+    <string name="tip_4">Use certified chargers and cables to keep voltage and temperature steady.</string>
+
+    <!-- Phase 5: Settings (Dark Mode, Daily Summary, CSV Export) -->
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_summary_title">Daily summary notification</string>
+    <string name="settings_summary_desc">Once a day offline summary of battery % used, times charged, and peak temperature.</string>
+    <string name="settings_summary_time_label">Delivery time</string>
+    <string name="settings_summary_preview">Send preview now</string>
+    <string name="channel_summary_name">Daily battery summary</string>
+    <string name="channel_summary_desc">Delivers a quiet daily summary of your battery usage and charging count.</string>
+    <string name="summary_notif_title">Daily battery summary</string>
+    <string name="summary_notif_body">Used: %1$s • Charged: %2$d %3$s • Peak temp: %4$s</string>
+    <string name="summary_time_singular">time</string>
+    <string name="summary_time_plural">times</string>
+    <string name="settings_export_title">Export charging history</string>
+    <string name="settings_export_desc">Save all recorded charging sessions as a local CSV file with no storage permission needed.</string>
+    <string name="settings_export_button">Export CSV</string>
+    <string name="export_success">Exported %1$d charging sessions to CSV.</string>
+    <string name="export_empty">No charging sessions to export yet.</string>
+    <string name="export_error">Could not save the CSV file. Please try again.</string>
+</resources>

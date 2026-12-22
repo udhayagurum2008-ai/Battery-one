@@ -1,0 +1,106 @@
+package com.example
+
+import com.example.data.AlertEvaluator
+import com.example.data.AlertEvent
+import com.example.data.AlertSettings
+import com.example.data.BatteryReading
+import com.example.data.ChargeStatus
+import com.example.data.PowerSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AlertEvaluatorTest {
+
+  private fun reading(
+    level: Int? = 50,
+    temp: Float? = 32f,
+    status: ChargeStatus = ChargeStatus.DISCHARGING,
+    source: PowerSource = PowerSource.BATTERY,
+  ) = BatteryReading(
+    levelPercent = level,
+    temperatureCelsius = temp,
+    voltageMv = 3900,
+    currentMa = null,
+    status = status,
+    powerSource = source,
+    updatedAtMillis = 1000L,
+  )
+
+  @Test
+  fun `triggers warm alert at 40C once and resets after cooling by hysteresis`() {
+    val evaluator = AlertEvaluator()
+    val settings = AlertSettings()
+
+    assertTrue(evaluator.evaluate(reading(temp = 39.9f), settings).isEmpty())
+
+    val warm = evaluator.evaluate(reading(temp = 40.0f), settings)
+    assertEquals(1, warm.size)
+    assertTrue(warm.single() is AlertEvent.WarmTemperature)
+
+    // Still warm -> no duplicate spam
+    assertTrue(evaluator.evaluate(reading(temp = 40.5f), settings).isEmpty())
+    assertTrue(evaluator.evaluate(reading(temp = 39.0f), settings).isEmpty())
+
+    // Cooled below 38.0°C -> resets and fires again when crossing 40°C
+    assertTrue(evaluator.evaluate(reading(temp = 37.9f), settings).isEmpty())
+    val warmAgain = evaluator.evaluate(reading(temp = 40.1f), settings)
+    assertEquals(1, warmAgain.size)
+    assertTrue(warmAgain.single() is AlertEvent.WarmTemperature)
+  }
+
+  @Test
+  fun `triggers hot alarm at 45C and suppresses duplicate warm alert`() {
+    val evaluator = AlertEvaluator()
+    val settings = AlertSettings()
+
+    val events = evaluator.evaluate(reading(temp = 45.2f, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings)
+    assertEquals(1, events.size)
+    assertTrue(events.single() is AlertEvent.HotTemperature)
+
+    // Cooling slightly to 44°C should NOT fire warm right after hot alarm
+    assertTrue(evaluator.evaluate(reading(temp = 44.0f, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings).isEmpty())
+  }
+
+  @Test
+  fun `respects custom user temperature limits`() {
+    val evaluator = AlertEvaluator()
+    val custom = AlertSettings(warmTempLimitC = 37, hotTempLimitC = 42)
+
+    val warm = evaluator.evaluate(reading(temp = 37.0f), custom)
+    assertEquals(AlertEvent.WarmTemperature(37.0f, 37), warm.single())
+
+    val hot = evaluator.evaluate(reading(temp = 42.0f), custom)
+    assertEquals(AlertEvent.HotTemperature(42.0f, 42), hot.single())
+  }
+
+  @Test
+  fun `triggers 80 and 100 charge alarms once per charging session and resets on unplug`() {
+    val evaluator = AlertEvaluator()
+    val settings = AlertSettings()
+
+    assertTrue(evaluator.evaluate(reading(level = 79, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings).isEmpty())
+
+    val at80 = evaluator.evaluate(reading(level = 80, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings)
+    assertEquals(AlertEvent.ChargeReached80(80), at80.single())
+
+    // Duplicate at 82% suppressed
+    assertTrue(evaluator.evaluate(reading(level = 82, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings).isEmpty())
+
+    val at100 = evaluator.evaluate(reading(level = 100, status = ChargeStatus.FULL, source = PowerSource.AC), settings)
+    assertEquals(AlertEvent.ChargeReached100(100), at100.single())
+
+    // Unplug resets session gating
+    assertTrue(evaluator.evaluate(reading(level = 100, status = ChargeStatus.DISCHARGING, source = PowerSource.BATTERY), settings).isEmpty())
+    val replugAt100 = evaluator.evaluate(reading(level = 100, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings)
+    assertEquals(AlertEvent.ChargeReached100(100), replugAt100.single())
+  }
+
+  @Test
+  fun `never fires alerts when temperature or level is unavailable`() {
+    val evaluator = AlertEvaluator()
+    val settings = AlertSettings()
+    val events = evaluator.evaluate(reading(level = null, temp = null, status = ChargeStatus.CHARGING, source = PowerSource.USB), settings)
+    assertTrue(events.isEmpty())
+  }
+}

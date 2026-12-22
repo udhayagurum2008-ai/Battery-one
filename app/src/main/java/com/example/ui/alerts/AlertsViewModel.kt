@@ -1,0 +1,39 @@
+package com.example.ui.alerts
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.example.data.AlertPreferences
+import com.example.data.AlertSettings
+import kotlinx.coroutines.flow.StateFlow
+
+class AlertsViewModel(
+  private val preferences: AlertPreferences,
+) : ViewModel() {
+
+  val settings: StateFlow<AlertSettings> = preferences.settings
+
+  fun setWarmEnabled(enabled: Boolean) = preferences.setWarmEnabled(enabled)
+  fun setHotEnabled(enabled: Boolean) = preferences.setHotEnabled(enabled)
+  fun setWarmLimitC(value: Int) = preferences.setWarmLimitC(value)
+  fun setHotLimitC(value: Int) = preferences.setHotLimitC(value)
+  fun resetTemperatureLimits() = preferences.resetTemperatureLimits()
+  fun setCharge80Enabled(enabled: Boolean) = preferences.setCharge80Enabled(enabled)
+  fun setCharge100Enabled(enabled: Boolean) = preferences.setCharge100Enabled(enabled)
+
+  override fun onCleared() {
+    preferences.release()
+    super.onCleared()
+  }
+
+  class Factory(
+    private val preferences: AlertPreferences,
+  ) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+      if (modelClass.isAssignableFrom(AlertsViewModel::class.java)) {
+        return AlertsViewModel(preferences) as T
+      }
+      throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+    }
+  }
+}

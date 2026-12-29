@@ -20,6 +20,7 @@ class BatteryEventTrackerTest {
   private class FakeHistoryStore : HistoryPersistence {
     val sessions = mutableListOf<ChargingSessionEntity>()
     val events = mutableListOf<BatteryEventEntity>()
+    val pruneCutoffs = mutableListOf<Long>()
     private var nextSessionId = 1L
     private var nextEventId = 1L
 
@@ -44,6 +45,13 @@ class BatteryEventTrackerTest {
       events.add(event.copy(id = id))
       return id
     }
+
+    override suspend fun pruneEventsOlderThan(cutoffMillis: Long): Int {
+      pruneCutoffs.add(cutoffMillis)
+      val before = events.size
+      events.removeAll { it.timestampMillis < cutoffMillis }
+      return before - events.size
+    }
   }
 
   @Test
@@ -65,30 +73,34 @@ class BatteryEventTrackerTest {
   }
 
   @Test
-  fun `tracks complete charging session with peak temp and duration`() = runTest {
+  fun `tracks complete charging session with peak temp duration wattage and sessionId`() = runTest {
     val store = FakeHistoryStore()
     val tracker = BatteryEventTracker(store)
 
-    // Start charging at 20%, 31.0°C
     tracker.processReading(
-      BatteryReading(20, 31.0f, 3900, 1500f, ChargeStatus.CHARGING, PowerSource.AC, 10_000L),
+      BatteryReading(20, 31.0f, 3900, 1500f, ChargeStatus.CHARGING, PowerSource.AC, 10_000L, powerWatts = 5.85f),
     )
     assertEquals(1, store.sessions.size)
+    val sessionId = store.sessions[0].id
     assertTrue(store.sessions[0].isActive)
-    assertEquals(20, store.sessions[0].startPercent)
-    assertNull(store.sessions[0].stopTimeMillis)
+    assertEquals(sessionId, store.events.last().sessionId)
+    assertEquals(5.85f, store.events.last().powerWatts!!, 0.01f)
 
-    // Warm peak while charging at 55%, 38.6°C
+    // Significant wattage shift (>0.5W) while charging records a new speed point even at same level/temp
     tracker.processReading(
-      BatteryReading(55, 38.6f, 4100, 1400f, ChargeStatus.CHARGING, PowerSource.AC, 610_000L),
+      BatteryReading(20, 31.0f, 3900, 2500f, ChargeStatus.CHARGING, PowerSource.AC, 20_000L, powerWatts = 9.75f),
     )
-    // Cooler later while still charging at 85%, 34.2°C (peak temp must stay 38.6°C!)
+    assertEquals(2, store.events.size)
+    assertEquals(9.75f, store.events.last().powerWatts!!, 0.01f)
+
     tracker.processReading(
-      BatteryReading(85, 34.2f, 4220, 900f, ChargeStatus.CHARGING, PowerSource.AC, 1_810_000L),
+      BatteryReading(55, 38.6f, 4100, 1400f, ChargeStatus.CHARGING, PowerSource.AC, 610_000L, powerWatts = 5.74f),
     )
-    // Unplugged at 85%
     tracker.processReading(
-      BatteryReading(85, 33.8f, 4180, -250f, ChargeStatus.DISCHARGING, PowerSource.BATTERY, 1_870_000L),
+      BatteryReading(85, 34.2f, 4220, 900f, ChargeStatus.CHARGING, PowerSource.AC, 1_810_000L, powerWatts = 3.80f),
+    )
+    tracker.processReading(
+      BatteryReading(85, 33.8f, 4180, -250f, ChargeStatus.DISCHARGING, PowerSource.BATTERY, 1_870_000L, powerWatts = 1.04f),
     )
 
     val closed = store.sessions.single()
@@ -100,6 +112,36 @@ class BatteryEventTrackerTest {
     assertEquals(85, closed.endPercent)
     assertEquals(38.6f, closed.maxTemperatureCelsius!!, 0.01f)
     assertEquals("AC", closed.powerSource)
+  }
+
+  @Test
+  fun `prunes battery events older than retention window`() = runTest {
+    val store = FakeHistoryStore()
+    val tracker = BatteryEventTracker(store, retentionDays = 90)
+    val dayMs = 24L * 60L * 60L * 1000L
+    val now = 200L * dayMs
+
+    // Seed old event beyond 90 days
+    store.events.add(
+      BatteryEventEntity(
+        id = 1L,
+        timestampMillis = now - 100L * dayMs,
+        levelPercent = 50,
+        temperatureCelsius = 30f,
+        voltageMv = 3900,
+        status = "DISCHARGING",
+        powerSource = "BATTERY",
+      ),
+    )
+
+    tracker.processReading(
+      BatteryReading(49, 30f, 3890, -200f, ChargeStatus.DISCHARGING, PowerSource.BATTERY, now),
+    )
+
+    assertEquals(1, store.pruneCutoffs.size)
+    assertEquals(now - 90L * dayMs, store.pruneCutoffs.single())
+    assertEquals(1, store.events.size)
+    assertEquals(now, store.events.single().timestampMillis)
   }
 
   @Test

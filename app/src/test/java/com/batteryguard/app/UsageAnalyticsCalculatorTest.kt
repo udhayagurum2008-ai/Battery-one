@@ -35,7 +35,7 @@ class UsageAnalyticsCalculatorTest {
     val points = UsageAnalyticsCalculator.computeSevenDayUsage(events, sessions, now)
     assertEquals(7, points.size)
     assertTrue(points.last().isToday)
-    // Today drop: (80 -> 95 is charge, ignored) + (95 -> 65 = 30%)
+    // Yesterday ended at 70%, today began at 80% (charge up), 80 -> 95 (charge), 95 -> 65 = 30%
     assertEquals(30, points.last().batteryPercentUsed)
     assertEquals(1, points.last().timesCharged)
     // Yesterday drop: 90 -> 70 = 20%
@@ -44,6 +44,29 @@ class UsageAnalyticsCalculatorTest {
     // Earlier unrecorded days must stay null (never fake 0%)
     assertNull(points[0].batteryPercentUsed)
     assertNull(points[4].batteryPercentUsed)
+  }
+
+  @Test
+  fun `ignores 1 percent dip while charging and captures midnight-spanning drop`() {
+    val now = Calendar.getInstance().apply {
+      set(2026, Calendar.MAY, 10, 12, 0, 0)
+      set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val todayStart = UsageAnalyticsCalculator.startOfDayMillis(now)
+
+    val events = listOf(
+      // Pre-midnight 85%
+      BatteryEventEntity(1, todayStart - 60_000L, 85, 30f, 4100, "DISCHARGING", "BATTERY"),
+      // Post-midnight 81% -> 4% drop spans midnight and counts for today
+      BatteryEventEntity(2, todayStart + 60_000L, 81, 30f, 4050, "DISCHARGING", "BATTERY"),
+      // Plug in and bounce 81 -> 80 -> 81 while CHARGING (1% dip must be ignored!)
+      BatteryEventEntity(3, todayStart + 120_000L, 81, 32f, 4150, "CHARGING", "AC"),
+      BatteryEventEntity(4, todayStart + 180_000L, 80, 32f, 4140, "CHARGING", "AC"),
+      BatteryEventEntity(5, todayStart + 240_000L, 81, 32f, 4160, "CHARGING", "AC"),
+    )
+
+    val points = UsageAnalyticsCalculator.computeSevenDayUsage(events, emptyList(), now)
+    assertEquals(4, points.last().batteryPercentUsed)
   }
 
   @Test

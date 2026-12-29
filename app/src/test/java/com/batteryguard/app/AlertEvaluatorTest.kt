@@ -75,14 +75,18 @@ class AlertEvaluatorTest {
   }
 
   @Test
-  fun `triggers 80 and 100 charge alarms once per charging session and resets on unplug`() {
+  fun `triggers customizable charge target and 100 alarms once per session and resets on unplug`() {
     val evaluator = AlertEvaluator()
-    val settings = AlertSettings()
+    val settings = AlertSettings(chargeLimitEnabled = true, chargeLimitPercent = 80, charge100Enabled = true)
 
     assertTrue(evaluator.evaluate(reading(level = 79, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings).isEmpty())
 
     val at80 = evaluator.evaluate(reading(level = 80, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings)
-    assertEquals(AlertEvent.ChargeReached80(80), at80.single())
+    assertEquals(AlertEvent.ChargeLimitReached(80, 80), at80.single())
+
+    // Bounce 79 -> 80 suppressed by hysteresis (must drop <= 77 to re-arm)
+    assertTrue(evaluator.evaluate(reading(level = 79, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings).isEmpty())
+    assertTrue(evaluator.evaluate(reading(level = 80, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings).isEmpty())
 
     // Duplicate at 82% suppressed
     assertTrue(evaluator.evaluate(reading(level = 82, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings).isEmpty())
@@ -94,6 +98,25 @@ class AlertEvaluatorTest {
     assertTrue(evaluator.evaluate(reading(level = 100, status = ChargeStatus.DISCHARGING, source = PowerSource.BATTERY), settings).isEmpty())
     val replugAt100 = evaluator.evaluate(reading(level = 100, status = ChargeStatus.CHARGING, source = PowerSource.AC), settings)
     assertEquals(AlertEvent.ChargeReached100(100), replugAt100.single())
+  }
+
+  @Test
+  fun `supports custom 65 percent target and suppresses duplicate alert when slider is 100`() {
+    val evaluator = AlertEvaluator()
+    val at65Settings = AlertSettings(chargeLimitEnabled = true, chargeLimitPercent = 65, charge100Enabled = false)
+
+    assertTrue(evaluator.evaluate(reading(level = 64, status = ChargeStatus.CHARGING, source = PowerSource.USB), at65Settings).isEmpty())
+    assertEquals(
+      AlertEvent.ChargeLimitReached(65, 65),
+      evaluator.evaluate(reading(level = 65, status = ChargeStatus.CHARGING, source = PowerSource.USB), at65Settings).single(),
+    )
+
+    // Lowering/raising target re-arms evaluation for the new target
+    val at100Settings = AlertSettings(chargeLimitEnabled = true, chargeLimitPercent = 100, charge100Enabled = true)
+    assertTrue(evaluator.evaluate(reading(level = 99, status = ChargeStatus.CHARGING, source = PowerSource.AC), at100Settings).isEmpty())
+    val events = evaluator.evaluate(reading(level = 100, status = ChargeStatus.FULL, source = PowerSource.AC), at100Settings)
+    assertEquals(1, events.size)
+    assertEquals(AlertEvent.ChargeLimitReached(100, 100), events.single())
   }
 
   @Test

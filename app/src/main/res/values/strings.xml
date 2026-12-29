@@ -117,7 +117,10 @@
     <string name="alerts_increase_cd">Increase %1$s</string>
     <string name="alerts_reset_defaults">Reset to 40 °C / 45 °C</string>
     <string name="alerts_charge_section_title">Charge level alarms</string>
-    <string name="alerts_charge_section_desc">Rings once per charging session when the target level is reached.</string>
+    <string name="alerts_charge_section_desc">Rings once per charging session when your target level is reached.</string>
+    <string name="alerts_charge_limit_label">Custom charge alarm</string>
+    <string name="alerts_charge_limit_desc">Set your preferred unplug target between 60% and 100%.</string>
+    <string name="alerts_charge_limit_value">%1$d%%</string>
     <string name="alerts_80_label">80% charge alarm</string>
     <string name="alerts_80_desc">Helps reduce battery wear from frequent full charges.</string>
     <string name="alerts_100_label">100% full alarm</string>
@@ -144,11 +147,42 @@
     <string name="notif_hot_title">Too hot! Stop using and unplug the charger</string>
     <string name="notif_hot_body">Battery temperature reached %1$s (limit: %2$d °C).</string>
     <string name="notif_hot_test_body">Test alarm — tap Dismiss to silence.</string>
+    <string name="notif_charge_limit_title">Battery reached %1$d%%</string>
+    <string name="notif_charge_limit_body">Current charge level is %1$d%% (target: %2$d%%). You can unplug now to reduce wear.</string>
     <string name="notif_charge_80_title">Battery reached 80%</string>
     <string name="notif_charge_80_body">Current charge level is %1$d%%. You can unplug now to reduce wear.</string>
     <string name="notif_charge_100_title">Battery fully charged (100%)</string>
     <string name="notif_charge_100_body">Charging is complete. Unplug your charger when ready.</string>
     <string name="notif_action_dismiss">Dismiss</string>
+
+    <!-- Power & ETA telemetry -->
+    <string name="label_power">Power</string>
+    <string name="power_note_fast">Fast charging</string>
+    <string name="power_note_standard">Standard charging</string>
+    <string name="power_note_slow">Slow / trickle</string>
+    <string name="power_note_discharging">Current power draw</string>
+    <string name="power_note_unavailable">Sensor not reported</string>
+    <string name="eta_to_full">~%1$s to full</string>
+    <string name="eta_remaining">~%1$s remaining</string>
+    <string name="eta_set_capacity_hint">Set capacity in Health for ETA</string>
+    <string name="eta_unavailable">Estimate unavailable</string>
+
+    <!-- Session charging speed chart -->
+    <string name="history_speed_chart_title">Charging speed</string>
+    <string name="history_speed_chart_toggle_show">Show speed chart</string>
+    <string name="history_speed_chart_toggle_hide">Hide speed chart</string>
+    <string name="history_speed_chart_empty">Not enough live wattage readings were reported for this session.</string>
+    <string name="history_speed_peak">Peak %1$s</string>
+    <string name="history_speed_avg">Avg %1$s</string>
+    <string name="history_speed_chart_cd">Charging speed wattage chart for session</string>
+
+    <!-- Health trend chart -->
+    <string name="health_trend_title">Battery health trend</string>
+    <string name="health_trend_subtitle_pct">Estimated % of original capacity over time</string>
+    <string name="health_trend_subtitle_mah">Estimated full capacity (mAh) over time</string>
+    <string name="health_trend_empty">Collect at least 2 valid samples (at 50%%+ battery) to view your trend chart.</string>
+    <string name="health_trend_samples">%1$d samples</string>
+    <string name="health_trend_chart_cd">Battery health trend line chart</string>
 
     <!-- Phase 4: Usage and Cycles -->
     <string name="usage_title">Usage &amp; cycles</string>

@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -299,12 +302,14 @@ fun AlertsScreen(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-            ChargeAlarmRow(
-              title = stringResource(R.string.alerts_80_label),
-              description = stringResource(R.string.alerts_80_desc),
-              checked = settings.charge80Enabled,
-              onCheckedChange = viewModel::setCharge80Enabled,
-              testTag = "switch_charge_80",
+            ChargeLimitControl(
+              label = stringResource(R.string.alerts_charge_limit_label),
+              description = stringResource(R.string.alerts_charge_limit_desc),
+              valuePercent = settings.chargeLimitPercent,
+              enabled = settings.chargeLimitEnabled,
+              accentColor = statusColors.charging,
+              onToggle = viewModel::setChargeLimitEnabled,
+              onValueChange = viewModel::setChargeLimitPercent,
             )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -621,5 +626,115 @@ private fun ChargeAlarmRow(
       onCheckedChange = onCheckedChange,
       modifier = Modifier.testTag(testTag),
     )
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChargeLimitControl(
+  label: String,
+  description: String,
+  valuePercent: Int,
+  enabled: Boolean,
+  accentColor: Color,
+  onToggle: (Boolean) -> Unit,
+  onValueChange: (Int) -> Unit,
+) {
+  val range = AlertSettings.MIN_CHARGE_LIMIT_PERCENT..AlertSettings.MAX_CHARGE_LIMIT_PERCENT
+  val presets = listOf(70, 80, 85, 90)
+
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = label,
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = description,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Spacer(modifier = Modifier.width(12.dp))
+      Switch(
+        checked = enabled,
+        onCheckedChange = onToggle,
+        modifier = Modifier.testTag("switch_charge_limit"),
+      )
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      IconButton(
+        onClick = { onValueChange((valuePercent - 5).coerceIn(range)) },
+        enabled = enabled && valuePercent > range.first,
+        modifier = Modifier.testTag("charge_limit_decrease"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Remove,
+          contentDescription = stringResource(R.string.alerts_decrease_cd, label),
+          modifier = Modifier.size(20.dp),
+        )
+      }
+
+      Slider(
+        value = valuePercent.toFloat(),
+        onValueChange = { onValueChange(it.roundToInt()) },
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        enabled = enabled,
+        colors = SliderDefaults.colors(
+          thumbColor = accentColor,
+          activeTrackColor = accentColor,
+        ),
+        modifier = Modifier
+          .weight(1f)
+          .testTag("charge_limit_slider"),
+      )
+
+      IconButton(
+        onClick = { onValueChange((valuePercent + 5).coerceIn(range)) },
+        enabled = enabled && valuePercent < range.last,
+        modifier = Modifier.testTag("charge_limit_increase"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Add,
+          contentDescription = stringResource(R.string.alerts_increase_cd, label),
+          modifier = Modifier.size(20.dp),
+        )
+      }
+
+      Text(
+        text = stringResource(R.string.alerts_charge_limit_value, valuePercent),
+        style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMono),
+        color = if (enabled) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+          .padding(start = 4.dp)
+          .testTag("charge_limit_value"),
+      )
+    }
+
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      presets.forEach { preset ->
+        FilterChip(
+          selected = valuePercent == preset,
+          enabled = enabled,
+          onClick = { onValueChange(preset) },
+          label = { Text(text = "$preset%") },
+          modifier = Modifier.testTag("charge_limit_preset_$preset"),
+        )
+      }
+    }
   }
 }

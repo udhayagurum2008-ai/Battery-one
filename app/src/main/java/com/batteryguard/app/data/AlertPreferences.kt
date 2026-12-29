@@ -11,7 +11,8 @@ data class AlertSettings(
   val warmTempLimitC: Int = DEFAULT_WARM_TEMP_C,
   val hotTempEnabled: Boolean = true,
   val hotTempLimitC: Int = DEFAULT_HOT_TEMP_C,
-  val charge80Enabled: Boolean = true,
+  val chargeLimitEnabled: Boolean = true,
+  val chargeLimitPercent: Int = DEFAULT_CHARGE_LIMIT_PERCENT,
   val charge100Enabled: Boolean = true,
 ) {
   companion object {
@@ -21,6 +22,9 @@ data class AlertSettings(
     const val MAX_WARM_TEMP_C = 50
     const val MIN_HOT_TEMP_C = 35
     const val MAX_HOT_TEMP_C = 55
+    const val DEFAULT_CHARGE_LIMIT_PERCENT = 80
+    const val MIN_CHARGE_LIMIT_PERCENT = 60
+    const val MAX_CHARGE_LIMIT_PERCENT = 100
   }
 }
 
@@ -46,12 +50,22 @@ class AlertPreferences(context: Context) {
       .coerceIn(AlertSettings.MIN_HOT_TEMP_C, AlertSettings.MAX_HOT_TEMP_C)
     val hot = if (hotRaw <= warm) (warm + 1).coerceAtMost(AlertSettings.MAX_HOT_TEMP_C) else hotRaw
 
+    // Backward-compatible read of legacy charge_80_enabled key.
+    val chargeLimitEnabled = if (prefs.contains(KEY_CHARGE_LIMIT_ENABLED)) {
+      prefs.getBoolean(KEY_CHARGE_LIMIT_ENABLED, true)
+    } else {
+      prefs.getBoolean(KEY_LEGACY_CHARGE_80_ENABLED, true)
+    }
+    val chargeLimitPercent = prefs.getInt(KEY_CHARGE_LIMIT_PERCENT, AlertSettings.DEFAULT_CHARGE_LIMIT_PERCENT)
+      .coerceIn(AlertSettings.MIN_CHARGE_LIMIT_PERCENT, AlertSettings.MAX_CHARGE_LIMIT_PERCENT)
+
     return AlertSettings(
       warmTempEnabled = prefs.getBoolean(KEY_WARM_ENABLED, true),
       warmTempLimitC = warm,
       hotTempEnabled = prefs.getBoolean(KEY_HOT_ENABLED, true),
       hotTempLimitC = hot,
-      charge80Enabled = prefs.getBoolean(KEY_CHARGE_80_ENABLED, true),
+      chargeLimitEnabled = chargeLimitEnabled,
+      chargeLimitPercent = chargeLimitPercent,
       charge100Enabled = prefs.getBoolean(KEY_CHARGE_100_ENABLED, true),
     )
   }
@@ -96,8 +110,20 @@ class AlertPreferences(context: Context) {
     _settings.value = readSettings()
   }
 
-  fun setCharge80Enabled(enabled: Boolean) {
-    prefs.edit().putBoolean(KEY_CHARGE_80_ENABLED, enabled).apply()
+  fun setChargeLimitEnabled(enabled: Boolean) {
+    prefs.edit()
+      .putBoolean(KEY_CHARGE_LIMIT_ENABLED, enabled)
+      .putBoolean(KEY_LEGACY_CHARGE_80_ENABLED, enabled)
+      .apply()
+    _settings.value = readSettings()
+  }
+
+  fun setChargeLimitPercent(percent: Int) {
+    val clamped = percent.coerceIn(
+      AlertSettings.MIN_CHARGE_LIMIT_PERCENT,
+      AlertSettings.MAX_CHARGE_LIMIT_PERCENT,
+    )
+    prefs.edit().putInt(KEY_CHARGE_LIMIT_PERCENT, clamped).apply()
     _settings.value = readSettings()
   }
 
@@ -116,7 +142,9 @@ class AlertPreferences(context: Context) {
     private const val KEY_WARM_TEMP_C = "warm_temp_c"
     private const val KEY_HOT_ENABLED = "hot_enabled"
     private const val KEY_HOT_TEMP_C = "hot_temp_c"
-    private const val KEY_CHARGE_80_ENABLED = "charge_80_enabled"
+    private const val KEY_CHARGE_LIMIT_ENABLED = "charge_limit_enabled"
+    private const val KEY_CHARGE_LIMIT_PERCENT = "charge_limit_percent"
+    private const val KEY_LEGACY_CHARGE_80_ENABLED = "charge_80_enabled"
     private const val KEY_CHARGE_100_ENABLED = "charge_100_enabled"
   }
 }

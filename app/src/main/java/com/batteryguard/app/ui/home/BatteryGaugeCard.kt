@@ -52,10 +52,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.batteryguard.app.R
+import com.batteryguard.app.data.BatteryEstimateKind
 import com.batteryguard.app.data.BatteryReading
+import com.batteryguard.app.data.BatteryTimeEstimate
 import com.batteryguard.app.data.ChargeStatus
 import com.batteryguard.app.data.PowerSource
 import com.batteryguard.app.ui.theme.BatteryGuardTheme
+import com.batteryguard.app.ui.theme.JetBrainsMono
 import com.batteryguard.app.ui.theme.TelemetryNumberLarge
 import kotlin.math.PI
 import kotlin.math.cos
@@ -67,6 +70,8 @@ fun BatteryGaugeCard(
   modifier: Modifier = Modifier,
   warmThresholdC: Int = BatteryFormatters.WARM_THRESHOLD_CELSIUS.toInt(),
   hotThresholdC: Int = BatteryFormatters.HOT_THRESHOLD_CELSIUS.toInt(),
+  timeEstimate: BatteryTimeEstimate? = null,
+  needsCapacityForEta: Boolean = false,
 ) {
   val statusColors = BatteryGuardTheme.statusColors
   val accentColor: Color
@@ -321,6 +326,48 @@ fun BatteryGaugeCard(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+
+        if (timeEstimate != null) {
+          val etaCompact = BatteryFormatters.formatEtaCompact(timeEstimate.durationMillis)
+          val etaLabel = when (timeEstimate.kind) {
+            BatteryEstimateKind.TIME_TO_FULL -> stringResource(R.string.eta_to_full, etaCompact)
+            BatteryEstimateKind.TIME_REMAINING -> stringResource(R.string.eta_remaining, etaCompact)
+          }
+          Surface(
+            shape = CircleShape,
+            color = accentContainer.copy(alpha = 0.72f),
+            modifier = Modifier.testTag("battery_eta_badge"),
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Schedule,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(14.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = etaLabel,
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMono),
+                color = accentColor,
+              )
+            }
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+        } else if (needsCapacityForEta &&
+          (reading.status == ChargeStatus.CHARGING || reading.status == ChargeStatus.DISCHARGING)
+        ) {
+          Text(
+            text = stringResource(R.string.eta_set_capacity_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("battery_eta_hint"),
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+        }
 
         // Updated timestamp
         Row(

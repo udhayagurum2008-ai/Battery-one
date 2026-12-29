@@ -17,7 +17,8 @@ class AlertsViewModel(
   fun setWarmLimitC(value: Int) = preferences.setWarmLimitC(value)
   fun setHotLimitC(value: Int) = preferences.setHotLimitC(value)
   fun resetTemperatureLimits() = preferences.resetTemperatureLimits()
-  fun setCharge80Enabled(enabled: Boolean) = preferences.setCharge80Enabled(enabled)
+  fun setChargeLimitEnabled(enabled: Boolean) = preferences.setChargeLimitEnabled(enabled)
+  fun setChargeLimitPercent(percent: Int) = preferences.setChargeLimitPercent(percent)
   fun setCharge100Enabled(enabled: Boolean) = preferences.setCharge100Enabled(enabled)
 
   override fun onCleared() {

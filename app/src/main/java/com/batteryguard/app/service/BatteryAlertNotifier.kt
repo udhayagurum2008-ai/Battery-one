@@ -83,7 +83,7 @@ object BatteryAlertNotifier {
 
   const val WARM_NOTIFICATION_ID = 2001
   const val HOT_ALARM_NOTIFICATION_ID = 2002
-  const val CHARGE_80_NOTIFICATION_ID = 2003
+  const val CHARGE_LIMIT_NOTIFICATION_ID = 2003
   const val CHARGE_100_NOTIFICATION_ID = 2004
 
   const val ACTION_DISMISS_ALARM = "com.batteryguard.app.service.ACTION_DISMISS_ALARM"
@@ -159,12 +159,16 @@ object BatteryAlertNotifier {
           body = context.getString(R.string.notif_hot_body, tempText, event.limitC),
         )
       }
-      is AlertEvent.ChargeReached80 -> {
+      is AlertEvent.ChargeLimitReached -> {
         showLoudAlarm(
           context = context,
-          notificationId = CHARGE_80_NOTIFICATION_ID,
-          title = context.getString(R.string.notif_charge_80_title),
-          body = context.getString(R.string.notif_charge_80_body, event.levelPercent),
+          notificationId = CHARGE_LIMIT_NOTIFICATION_ID,
+          title = context.getString(R.string.notif_charge_limit_title, event.targetPercent),
+          body = context.getString(
+            R.string.notif_charge_limit_body,
+            event.levelPercent,
+            event.targetPercent,
+          ),
         )
       }
       is AlertEvent.ChargeReached100 -> {
@@ -203,7 +207,7 @@ object BatteryAlertNotifier {
       registry.dismiss(notificationId)
     } else {
       val activeIds = registry.dismiss(null)
-      (activeIds + setOf(HOT_ALARM_NOTIFICATION_ID, CHARGE_80_NOTIFICATION_ID, CHARGE_100_NOTIFICATION_ID))
+      (activeIds + setOf(HOT_ALARM_NOTIFICATION_ID, CHARGE_LIMIT_NOTIFICATION_ID, CHARGE_100_NOTIFICATION_ID))
         .forEach { id -> manager?.cancel(id) }
     }
   }

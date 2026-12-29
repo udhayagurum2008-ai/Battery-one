@@ -53,18 +53,20 @@ class AndroidBatteryRepository(
   }
 
   private fun parseIntent(intent: Intent?): BatteryReading {
-    val rawCurrentMicroAmps = readCurrentNowMicroAmps()
+    val rawCurrentMicroAmps = readLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+    val chargeCounterMicroAh = readLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+      ?.takeIf { it > 0L }
     return BatterySnapshotParser.parse(
       intent = intent,
       currentNowMicroAmps = rawCurrentMicroAmps,
       timestampMillis = System.currentTimeMillis(),
-    )
+    ).copy(chargeCounterMicroAh = chargeCounterMicroAh)
   }
 
-  private fun readCurrentNowMicroAmps(): Long? {
+  private fun readLongProperty(property: Int): Long? {
     val manager = batteryManager ?: return null
     return try {
-      val value = manager.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+      val value = manager.getLongProperty(property)
       if (value == Long.MIN_VALUE || value == Int.MIN_VALUE.toLong()) {
         null
       } else {

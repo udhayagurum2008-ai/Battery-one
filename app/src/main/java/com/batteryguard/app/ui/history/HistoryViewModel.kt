@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.batteryguard.app.data.ChargingHistoryRepository
+import com.batteryguard.app.data.local.BatteryEventEntity
 import com.batteryguard.app.data.local.ChargingSessionEntity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.launch
 
 data class HistoryUiState(
   val sessions: List<ChargingSessionEntity> = emptyList(),
+  val sessionEventsById: Map<Long, List<BatteryEventEntity>> = emptyMap(),
   val savedEventCount: Int = 0,
   val isLoading: Boolean = true,
 )
@@ -24,9 +26,11 @@ class HistoryViewModel(
   val uiState: StateFlow<HistoryUiState> = combine(
     repository.sessions,
     repository.eventCount,
-  ) { sessions, count ->
+    repository.sessionEvents,
+  ) { sessions, count, sessionEvents ->
     HistoryUiState(
       sessions = sessions,
+      sessionEventsById = sessionEvents.groupBy { it.sessionId ?: -1L },
       savedEventCount = count,
       isLoading = false,
     )

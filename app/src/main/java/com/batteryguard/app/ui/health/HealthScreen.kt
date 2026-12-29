@@ -138,6 +138,12 @@ fun HealthScreen(
           onEditCapacityClick = { showCapacityDialog = true },
         )
 
+        // Battery Health Trend Chart Card
+        HealthTrendCard(
+          samples = uiState.healthTrendSamples,
+          hasDesignCapacity = uiState.settings.designCapacityMah != null,
+        )
+
         // Care Tips Card
         BatteryTipsCard()
 

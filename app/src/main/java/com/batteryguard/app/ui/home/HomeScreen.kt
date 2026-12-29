@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ElectricBolt
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.batteryguard.app.R
 import com.batteryguard.app.data.BatteryReading
+import com.batteryguard.app.data.BatteryTimeEstimator
 import com.batteryguard.app.data.BatteryUiState
 import com.batteryguard.app.data.ChargeStatus
 import com.batteryguard.app.data.PowerSource
@@ -72,6 +74,8 @@ fun HomeScreen(
   modifier: Modifier = Modifier,
   warmThresholdC: Int = BatteryFormatters.WARM_THRESHOLD_CELSIUS.toInt(),
   hotThresholdC: Int = BatteryFormatters.HOT_THRESHOLD_CELSIUS.toInt(),
+  designCapacityMah: Int? = null,
+  estimatedCapacityMah: Int? = null,
   topBanner: @Composable () -> Unit = {},
   monitorCard: @Composable () -> Unit = {},
 ) {
@@ -164,6 +168,8 @@ fun HomeScreen(
             reading = state.reading,
             warmThresholdC = warmThresholdC,
             hotThresholdC = hotThresholdC,
+            designCapacityMah = designCapacityMah,
+            estimatedCapacityMah = estimatedCapacityMah,
             topBanner = topBanner,
             monitorCard = monitorCard,
           )
@@ -229,11 +235,46 @@ private fun BatteryDashboardContent(
   reading: BatteryReading,
   warmThresholdC: Int,
   hotThresholdC: Int,
+  designCapacityMah: Int?,
+  estimatedCapacityMah: Int?,
   topBanner: @Composable () -> Unit,
   monitorCard: @Composable () -> Unit,
 ) {
   val statusColors = BatteryGuardTheme.statusColors
   val notAvailable = stringResource(R.string.value_not_available)
+
+  val timeEstimate = remember(reading, designCapacityMah, estimatedCapacityMah) {
+    BatteryTimeEstimator.estimate(
+      reading = reading,
+      designCapacityMah = designCapacityMah,
+      estimatedCapacityMah = estimatedCapacityMah,
+    )
+  }
+  val needsCapacityForEta = designCapacityMah == null &&
+    estimatedCapacityMah == null &&
+    reading.chargeCounterMicroAh == null &&
+    reading.currentMa != null
+
+  val powerValue = BatteryFormatters.formatPowerWatts(reading.powerWatts)
+  val powerUnavailable = powerValue == null
+  val powerWatts = reading.powerWatts
+  val powerAccent = when {
+    powerWatts == null -> statusColors.muted
+    reading.status == ChargeStatus.CHARGING || reading.status == ChargeStatus.FULL -> statusColors.charging
+    else -> statusColors.discharging
+  }
+  val powerContainer = when {
+    powerWatts == null -> statusColors.mutedContainer
+    reading.status == ChargeStatus.CHARGING || reading.status == ChargeStatus.FULL -> statusColors.chargingContainer
+    else -> statusColors.dischargingContainer
+  }
+  val powerSubtitle = when {
+    powerWatts == null -> stringResource(R.string.power_note_unavailable)
+    reading.status == ChargeStatus.CHARGING && powerWatts >= 15f -> stringResource(R.string.power_note_fast)
+    reading.status == ChargeStatus.CHARGING && powerWatts >= 5f -> stringResource(R.string.power_note_standard)
+    reading.status == ChargeStatus.CHARGING -> stringResource(R.string.power_note_slow)
+    else -> stringResource(R.string.power_note_discharging)
+  }
 
   // Temperature formatting and semantic tone
   val tempValue = BatteryFormatters.formatTemperature(reading.temperatureCelsius)
@@ -360,6 +401,8 @@ private fun BatteryDashboardContent(
         reading = reading,
         warmThresholdC = warmThresholdC,
         hotThresholdC = hotThresholdC,
+        timeEstimate = timeEstimate,
+        needsCapacityForEta = needsCapacityForEta,
       )
 
       monitorCard()
@@ -410,16 +453,33 @@ private fun BatteryDashboardContent(
             modifier = Modifier.weight(1f),
           )
         }
-        MetricCard(
-          label = stringResource(R.string.label_status),
-          valueText = statusText,
-          subtitle = sourceSubtitle,
-          icon = statusCardIcon,
-          accentColor = statusAccent,
-          accentContainer = statusContainer,
-          isUnavailable = statusUnavailable,
-          testTag = "metric_card_status",
-        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          MetricCard(
+            label = stringResource(R.string.label_power),
+            valueText = powerValue ?: notAvailable,
+            subtitle = powerSubtitle,
+            icon = Icons.Rounded.Speed,
+            accentColor = powerAccent,
+            accentContainer = powerContainer,
+            isUnavailable = powerUnavailable,
+            testTag = "metric_card_power",
+            modifier = Modifier.weight(1f),
+          )
+          MetricCard(
+            label = stringResource(R.string.label_status),
+            valueText = statusText,
+            subtitle = sourceSubtitle,
+            icon = statusCardIcon,
+            accentColor = statusAccent,
+            accentContainer = statusContainer,
+            isUnavailable = statusUnavailable,
+            testTag = "metric_card_status",
+            modifier = Modifier.weight(1f),
+          )
+        }
       } else {
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -465,17 +525,28 @@ private fun BatteryDashboardContent(
             modifier = Modifier.weight(1f),
           )
           MetricCard(
-            label = stringResource(R.string.label_status),
-            valueText = statusText,
-            subtitle = sourceSubtitle,
-            icon = statusCardIcon,
-            accentColor = statusAccent,
-            accentContainer = statusContainer,
-            isUnavailable = statusUnavailable,
-            testTag = "metric_card_status",
+            label = stringResource(R.string.label_power),
+            valueText = powerValue ?: notAvailable,
+            subtitle = powerSubtitle,
+            icon = Icons.Rounded.Speed,
+            accentColor = powerAccent,
+            accentContainer = powerContainer,
+            isUnavailable = powerUnavailable,
+            testTag = "metric_card_power",
             modifier = Modifier.weight(1f),
           )
         }
+
+        MetricCard(
+          label = stringResource(R.string.label_status),
+          valueText = statusText,
+          subtitle = sourceSubtitle,
+          icon = statusCardIcon,
+          accentColor = statusAccent,
+          accentContainer = statusContainer,
+          isUnavailable = statusUnavailable,
+          testTag = "metric_card_status",
+        )
       }
 
       // Honest offline & zero-permissions note

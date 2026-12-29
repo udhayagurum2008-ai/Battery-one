@@ -29,6 +29,7 @@ data class BatteryReading(
   val updatedAtMillis: Long,
   val hardwareCycleCount: Int? = null,
   val powerWatts: Float? = null,
+  val chargeCounterMicroAh: Long? = null,
 ) {
   val hasAnyData: Boolean
     get() = levelPercent != null ||

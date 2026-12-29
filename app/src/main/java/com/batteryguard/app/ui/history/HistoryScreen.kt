@@ -1,6 +1,7 @@
 package com.batteryguard.app.ui.history
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +27,16 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.batteryguard.app.R
 import com.batteryguard.app.data.PowerSource
+import com.batteryguard.app.data.local.BatteryEventEntity
 import com.batteryguard.app.data.local.ChargingSessionEntity
 import com.batteryguard.app.ui.home.BatteryFormatters
 import com.batteryguard.app.ui.theme.BatteryGuardTheme
@@ -153,7 +159,10 @@ fun HistoryScreen(
               items = uiState.sessions,
               key = { it.id },
             ) { session ->
-              ChargingSessionCard(session = session)
+              ChargingSessionCard(
+                session = session,
+                sessionEvents = uiState.sessionEventsById[session.id].orEmpty(),
+              )
             }
 
             item(key = "bottom_spacer") {
@@ -287,9 +296,21 @@ private fun EmptyHistoryView(savedEventCount: Int) {
 }
 
 @Composable
-private fun ChargingSessionCard(session: ChargingSessionEntity) {
+private fun ChargingSessionCard(
+  session: ChargingSessionEntity,
+  sessionEvents: List<BatteryEventEntity>,
+) {
   val statusColors = BatteryGuardTheme.statusColors
   val unavailable = stringResource(R.string.value_not_available)
+  val validWattSamplesCount = sessionEvents.count {
+    it.powerWatts != null && it.powerWatts.isFinite() && it.powerWatts > 0f
+  }
+  val peakWatts = sessionEvents.mapNotNull { it.powerWatts }
+    .filter { it.isFinite() && it > 0f }
+    .maxOrNull()
+  var chartExpanded by rememberSaveable(session.id) {
+    mutableStateOf(session.isActive && validWattSamplesCount >= 2)
+  }
 
   val sourceEnum = rememberPowerSource(session.powerSource)
   val sourceLabel = when (sourceEnum) {
@@ -403,6 +424,20 @@ private fun ChargingSessionCard(session: ChargingSessionEntity) {
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             )
           }
+        } else if (peakWatts != null) {
+          BatteryFormatters.formatPowerWatts(peakWatts)?.let { peakText ->
+            Surface(
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+              Text(
+                text = stringResource(R.string.history_speed_peak, peakText),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+              )
+            }
+          }
         }
       }
 
@@ -444,6 +479,51 @@ private fun ChargingSessionCard(session: ChargingSessionEntity) {
           tint = maxTempColor,
           modifier = Modifier.weight(1f),
         )
+      }
+
+      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            imageVector = Icons.Rounded.Speed,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = stringResource(R.string.history_speed_chart_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+        }
+        TextButton(
+          onClick = { chartExpanded = !chartExpanded },
+          modifier = Modifier.testTag("toggle_speed_chart_${session.id}"),
+        ) {
+          Text(
+            text = if (chartExpanded) {
+              stringResource(R.string.history_speed_chart_toggle_hide)
+            } else {
+              stringResource(R.string.history_speed_chart_toggle_show)
+            },
+          )
+          Spacer(modifier = Modifier.width(4.dp))
+          Icon(
+            imageVector = if (chartExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+        }
+      }
+
+      AnimatedVisibility(visible = chartExpanded) {
+        WattageChart(events = sessionEvents)
       }
     }
   }

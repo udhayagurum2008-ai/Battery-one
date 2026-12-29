@@ -32,12 +32,35 @@ object BatteryFormatters {
     }
   }
 
+  fun formatPowerWatts(powerWatts: Float?): String? {
+    if (powerWatts == null || !powerWatts.isFinite() || powerWatts <= 0f) return null
+    return if (powerWatts >= 10f) {
+      String.format(Locale.US, "%.1f W", powerWatts)
+    } else {
+      String.format(Locale.US, "%.2f W", powerWatts)
+    }
+  }
+
+  fun formatEtaCompact(durationMillis: Long): String {
+    val parts = computeDurationParts(durationMillis)
+    return when {
+      parts.isUnderOneMinute -> "< 1 min"
+      parts.hours > 0L && parts.minutes > 0L -> "${parts.hours} hr ${parts.minutes} min"
+      parts.hours > 0L -> "${parts.hours} hr"
+      else -> "${parts.minutes} min"
+    }
+  }
+
   fun formatTimestamp(timestampMillis: Long): String {
     return DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(timestampMillis))
   }
 
   fun formatDateTime(timestampMillis: Long): String {
     return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(timestampMillis))
+  }
+
+  fun formatShortDate(timestampMillis: Long): String {
+    return DateFormat.getDateInstance(DateFormat.SHORT).format(Date(timestampMillis))
   }
 
   fun formatChargeRange(startPercent: Int?, endPercent: Int?, unavailableText: String): String {

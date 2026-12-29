@@ -109,6 +109,7 @@ fun BatteryGuardApp(
 
   val isServiceRunning by BatteryMonitorService.isRunning.collectAsStateWithLifecycle()
   val alertSettings by alertsViewModel.settings.collectAsStateWithLifecycle()
+  val healthUiState by healthViewModel.uiState.collectAsStateWithLifecycle()
   val activeAlarmTitle by BatteryAlertNotifier.activeAlarmTitle.collectAsStateWithLifecycle()
   val activeAlarmId by BatteryAlertNotifier.activeAlarmId.collectAsStateWithLifecycle()
   val activeAlarmCount by BatteryAlertNotifier.activeAlarmCount.collectAsStateWithLifecycle()
@@ -296,6 +297,8 @@ fun BatteryGuardApp(
               healthViewModel = healthViewModel,
               warmThresholdC = alertSettings.warmTempLimitC,
               hotThresholdC = alertSettings.hotTempLimitC,
+              designCapacityMah = healthUiState.settings.designCapacityMah,
+              estimatedCapacityMah = healthUiState.settings.estimatedCapacityMah,
               isMonitoringActive = isMonitoringActive,
               notificationsGranted = notificationsGranted,
               activeAlarmTitle = activeAlarmTitle,
@@ -449,6 +452,8 @@ private fun DestinationContent(
   healthViewModel: HealthViewModel,
   warmThresholdC: Int,
   hotThresholdC: Int,
+  designCapacityMah: Int?,
+  estimatedCapacityMah: Int?,
   isMonitoringActive: Boolean,
   notificationsGranted: Boolean,
   activeAlarmTitle: String?,
@@ -477,6 +482,8 @@ private fun DestinationContent(
         viewModel = homeViewModel,
         warmThresholdC = warmThresholdC,
         hotThresholdC = hotThresholdC,
+        designCapacityMah = designCapacityMah,
+        estimatedCapacityMah = estimatedCapacityMah,
         topBanner = {
           if (formattedAlarmTitle != null) {
             ActiveAlarmBanner(

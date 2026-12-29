@@ -3,7 +3,7 @@ package com.batteryguard.app.data
 sealed interface AlertEvent {
   data class WarmTemperature(val tempCelsius: Float, val limitC: Int) : AlertEvent
   data class HotTemperature(val tempCelsius: Float, val limitC: Int) : AlertEvent
-  data class ChargeReached80(val levelPercent: Int) : AlertEvent
+  data class ChargeLimitReached(val levelPercent: Int, val targetPercent: Int) : AlertEvent
   data class ChargeReached100(val levelPercent: Int) : AlertEvent
 }
 
@@ -15,8 +15,9 @@ class AlertEvaluator {
 
   private var warmAlerted = false
   private var hotAlerted = false
-  private var charge80Alerted = false
+  private var chargeLimitAlerted = false
   private var charge100Alerted = false
+  private var lastChargeTargetPercent: Int? = null
 
   fun evaluate(reading: BatteryReading, settings: AlertSettings): List<AlertEvent> {
     val events = mutableListOf<AlertEvent>()
@@ -53,28 +54,51 @@ class AlertEvaluator {
       }
     }
 
+    val targetPercent = settings.chargeLimitPercent.coerceIn(
+      AlertSettings.MIN_CHARGE_LIMIT_PERCENT,
+      AlertSettings.MAX_CHARGE_LIMIT_PERCENT,
+    )
+    if (lastChargeTargetPercent != null && lastChargeTargetPercent != targetPercent) {
+      chargeLimitAlerted = false
+    }
+    lastChargeTargetPercent = targetPercent
+
     // Charge-level alarms (only while charging / plugged in full)
     val isPluggedCharging = reading.status == ChargeStatus.CHARGING ||
       (reading.status == ChargeStatus.FULL && reading.powerSource != PowerSource.BATTERY)
 
     val level = reading.levelPercent
     if (!isPluggedCharging) {
-      charge80Alerted = false
+      chargeLimitAlerted = false
       charge100Alerted = false
     } else if (level != null) {
-      if (level <= 77) charge80Alerted = false
-      if (level <= 97) charge100Alerted = false
+      if (level <= targetPercent - CHARGE_HYSTERESIS_PERCENT) {
+        chargeLimitAlerted = false
+      }
+      if (level <= 100 - CHARGE_HYSTERESIS_PERCENT) {
+        charge100Alerted = false
+      }
 
-      if (settings.charge100Enabled && level >= 100) {
-        if (!charge100Alerted) {
-          charge100Alerted = true
-          charge80Alerted = true
-          events.add(AlertEvent.ChargeReached100(levelPercent = level))
+      when {
+        settings.chargeLimitEnabled && targetPercent == 100 && level >= 100 -> {
+          if (!chargeLimitAlerted && !charge100Alerted) {
+            chargeLimitAlerted = true
+            charge100Alerted = true
+            events.add(AlertEvent.ChargeLimitReached(levelPercent = level, targetPercent = 100))
+          }
         }
-      } else if (settings.charge80Enabled && level >= 80) {
-        if (!charge80Alerted && !charge100Alerted) {
-          charge80Alerted = true
-          events.add(AlertEvent.ChargeReached80(levelPercent = level))
+        settings.charge100Enabled && level >= 100 -> {
+          if (!charge100Alerted) {
+            charge100Alerted = true
+            chargeLimitAlerted = true
+            events.add(AlertEvent.ChargeReached100(levelPercent = level))
+          }
+        }
+        settings.chargeLimitEnabled && level >= targetPercent -> {
+          if (!chargeLimitAlerted && !charge100Alerted) {
+            chargeLimitAlerted = true
+            events.add(AlertEvent.ChargeLimitReached(levelPercent = level, targetPercent = targetPercent))
+          }
         }
       }
     }
@@ -85,11 +109,13 @@ class AlertEvaluator {
   fun reset() {
     warmAlerted = false
     hotAlerted = false
-    charge80Alerted = false
+    chargeLimitAlerted = false
     charge100Alerted = false
+    lastChargeTargetPercent = null
   }
 
   companion object {
     const val TEMP_HYSTERESIS_C = 2.0f
+    const val CHARGE_HYSTERESIS_PERCENT = 3
   }
 }

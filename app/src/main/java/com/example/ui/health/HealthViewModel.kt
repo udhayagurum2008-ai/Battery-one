@@ -13,11 +13,12 @@ import com.example.data.ChargingHistoryRepository
 import com.example.data.CsvHistoryExporter
 import com.example.data.HealthAssessment
 import com.example.data.ThemeMode
+import com.example.data.local.HealthSampleEntity
 import com.example.service.DailySummaryScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 data class HealthUiState(
   val settings: AppSettingsState = AppSettingsState(),
   val assessment: HealthAssessment = BatteryHealthCalculator.evaluateHealth(null, null, 0, true),
+  val healthTrendSamples: List<HealthSampleEntity> = emptyList(),
 )
 
 class HealthViewModel(
@@ -43,23 +45,25 @@ class HealthViewModel(
       initialValue = settingsPreferences.readState().themeMode,
     )
 
-  val uiState: StateFlow<HealthUiState> = settingsPreferences.state
-    .map { state ->
-      HealthUiState(
-        settings = state,
-        assessment = BatteryHealthCalculator.evaluateHealth(
-          designCapacityMah = state.designCapacityMah,
-          estimatedCapacityMah = state.estimatedCapacityMah,
-          sampleCount = state.healthSampleCount,
-          counterSupported = state.chargeCounterSupported,
-        ),
-      )
-    }
-    .stateIn(
-      scope = viewModelScope,
-      started = SharingStarted.WhileSubscribed(5_000),
-      initialValue = HealthUiState(),
+  val uiState: StateFlow<HealthUiState> = combine(
+    settingsPreferences.state,
+    historyRepository.healthSamples,
+  ) { state, trendSamples ->
+    HealthUiState(
+      settings = state,
+      assessment = BatteryHealthCalculator.evaluateHealth(
+        designCapacityMah = state.designCapacityMah,
+        estimatedCapacityMah = state.estimatedCapacityMah,
+        sampleCount = state.healthSampleCount,
+        counterSupported = state.chargeCounterSupported,
+      ),
+      healthTrendSamples = trendSamples,
     )
+  }.stateIn(
+    scope = viewModelScope,
+    started = SharingStarted.WhileSubscribed(5_000),
+    initialValue = HealthUiState(),
+  )
 
   init {
     sampleChargeCounterNow()
@@ -75,10 +79,14 @@ class HealthViewModel(
         null
       }
       val currentLevel = batteryDataSource.readCurrentSnapshot().levelPercent
-      settingsPreferences.recordHealthSample(
+      val sample = settingsPreferences.recordHealthSample(
         chargeCounterMicroAh = chargeCounter,
         levelPercent = currentLevel,
+        timestampMillis = System.currentTimeMillis(),
       )
+      if (sample != null) {
+        historyRepository.insertHealthSample(sample)
+      }
     }
   }
 
@@ -87,8 +95,15 @@ class HealthViewModel(
   }
 
   fun setDesignCapacityMah(capacityMah: Int) {
-    settingsPreferences.setDesignCapacityMah(capacityMah)
-    sampleChargeCounterNow()
+    val changed = settingsPreferences.setDesignCapacityMah(capacityMah)
+    if (changed) {
+      viewModelScope.launch(Dispatchers.IO) {
+        historyRepository.clearHealthSamples()
+        sampleChargeCounterNow()
+      }
+    } else {
+      sampleChargeCounterNow()
+    }
   }
 
   fun setDailySummaryEnabled(enabled: Boolean) {
@@ -114,8 +129,12 @@ class HealthViewModel(
     }
   }
 
+  suspend fun getExportSessionCount(): Int = withContext(Dispatchers.IO) {
+    historyRepository.getSessionCount()
+  }
+
   suspend fun buildCsvExport(): Pair<Int, String> = withContext(Dispatchers.IO) {
-    val sessions = historyRepository.sessions.first()
+    val sessions = historyRepository.getAllSessions()
     sessions.size to CsvHistoryExporter.toCsv(sessions)
   }
 

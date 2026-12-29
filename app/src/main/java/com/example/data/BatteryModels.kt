@@ -28,12 +28,14 @@ data class BatteryReading(
   val powerSource: PowerSource,
   val updatedAtMillis: Long,
   val hardwareCycleCount: Int? = null,
+  val powerWatts: Float? = null,
 ) {
   val hasAnyData: Boolean
     get() = levelPercent != null ||
       temperatureCelsius != null ||
       voltageMv != null ||
       currentMa != null ||
+      powerWatts != null ||
       status != ChargeStatus.UNKNOWN
 }
 

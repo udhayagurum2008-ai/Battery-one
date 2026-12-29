@@ -1,15 +1,19 @@
 package com.example.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.data.AlertEvent
@@ -17,6 +21,61 @@ import com.example.ui.home.BatteryFormatters
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Pure registry tracking active loud alarms independently by notification ID so dismissing
+ * one alarm never clears the banner while another insistent alarm is still active.
+ */
+class ActiveAlarmRegistry {
+  private val lock = Any()
+  private val entries = linkedMapOf<Int, String>()
+
+  private val _activeAlarmTitle = MutableStateFlow<String?>(null)
+  val activeAlarmTitle: StateFlow<String?> = _activeAlarmTitle.asStateFlow()
+
+  private val _activeAlarmId = MutableStateFlow<Int?>(null)
+  val activeAlarmId: StateFlow<Int?> = _activeAlarmId.asStateFlow()
+
+  private val _activeAlarmCount = MutableStateFlow(0)
+  val activeAlarmCount: StateFlow<Int> = _activeAlarmCount.asStateFlow()
+
+  fun markActive(notificationId: Int, title: String) {
+    synchronized(lock) {
+      // Re-insert so the newest alarm is surfaced first.
+      entries.remove(notificationId)
+      entries[notificationId] = title
+      publishLocked()
+    }
+  }
+
+  fun dismiss(notificationId: Int? = null): Set<Int> {
+    synchronized(lock) {
+      val dismissedIds = if (notificationId != null) {
+        if (entries.remove(notificationId) != null) setOf(notificationId) else setOf(notificationId)
+      } else {
+        val all = entries.keys.toSet()
+        entries.clear()
+        all
+      }
+      publishLocked()
+      return dismissedIds
+    }
+  }
+
+  fun clear() {
+    synchronized(lock) {
+      entries.clear()
+      publishLocked()
+    }
+  }
+
+  private fun publishLocked() {
+    val latest = entries.entries.lastOrNull()
+    _activeAlarmId.value = latest?.key
+    _activeAlarmTitle.value = latest?.value
+    _activeAlarmCount.value = entries.size
+  }
+}
 
 object BatteryAlertNotifier {
   const val WARM_CHANNEL_ID = "battery_warm_channel"
@@ -30,8 +89,20 @@ object BatteryAlertNotifier {
   const val ACTION_DISMISS_ALARM = "com.example.service.ACTION_DISMISS_ALARM"
   const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
 
-  private val _activeAlarmTitle = MutableStateFlow<String?>(null)
-  val activeAlarmTitle: StateFlow<String?> = _activeAlarmTitle.asStateFlow()
+  private val registry = ActiveAlarmRegistry()
+
+  val activeAlarmTitle: StateFlow<String?> = registry.activeAlarmTitle
+  val activeAlarmId: StateFlow<Int?> = registry.activeAlarmId
+  val activeAlarmCount: StateFlow<Int> = registry.activeAlarmCount
+
+  fun canPostNotifications(context: Context): Boolean {
+    val hasRuntimePermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+      ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.POST_NOTIFICATIONS,
+      ) == PackageManager.PERMISSION_GRANTED
+    return hasRuntimePermission && NotificationManagerCompat.from(context).areNotificationsEnabled()
+  }
 
   fun ensureChannels(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -129,16 +200,17 @@ object BatteryAlertNotifier {
     val manager = context.getSystemService(NotificationManager::class.java)
     if (notificationId != null) {
       manager?.cancel(notificationId)
+      registry.dismiss(notificationId)
     } else {
-      manager?.cancel(HOT_ALARM_NOTIFICATION_ID)
-      manager?.cancel(CHARGE_80_NOTIFICATION_ID)
-      manager?.cancel(CHARGE_100_NOTIFICATION_ID)
+      val activeIds = registry.dismiss(null)
+      (activeIds + setOf(HOT_ALARM_NOTIFICATION_ID, CHARGE_80_NOTIFICATION_ID, CHARGE_100_NOTIFICATION_ID))
+        .forEach { id -> manager?.cancel(id) }
     }
-    _activeAlarmTitle.value = null
   }
 
-  private fun showWarmNotification(context: Context, body: String) {
-    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+  private fun showWarmNotification(context: Context, body: String): Boolean {
+    if (!canPostNotifications(context)) return false
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return false
     val openIntent = buildOpenAppPendingIntent(context, WARM_NOTIFICATION_ID)
 
     val notification = NotificationCompat.Builder(context, WARM_CHANNEL_ID)
@@ -152,7 +224,12 @@ object BatteryAlertNotifier {
       .setContentIntent(openIntent)
       .build()
 
-    manager.notify(WARM_NOTIFICATION_ID, notification)
+    return try {
+      manager.notify(WARM_NOTIFICATION_ID, notification)
+      true
+    } catch (_: SecurityException) {
+      false
+    }
   }
 
   private fun showLoudAlarm(
@@ -160,8 +237,9 @@ object BatteryAlertNotifier {
     notificationId: Int,
     title: String,
     body: String,
-  ) {
-    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+  ): Boolean {
+    if (!canPostNotifications(context)) return false
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return false
     val openIntent = buildOpenAppPendingIntent(context, notificationId)
     val dismissIntent = buildDismissPendingIntent(context, notificationId)
     val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -185,8 +263,13 @@ object BatteryAlertNotifier {
     // Loop the alarm ringtone until the user dismisses or taps the notification
     notification.flags = notification.flags or Notification.FLAG_INSISTENT
 
-    _activeAlarmTitle.value = title
-    manager.notify(notificationId, notification)
+    return try {
+      manager.notify(notificationId, notification)
+      registry.markActive(notificationId, title)
+      true
+    } catch (_: SecurityException) {
+      false
+    }
   }
 
   private fun buildOpenAppPendingIntent(context: Context, requestCode: Int): PendingIntent {

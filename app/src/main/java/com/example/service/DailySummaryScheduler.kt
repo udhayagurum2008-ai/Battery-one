@@ -61,6 +61,7 @@ object DailySummaryScheduler {
   }
 
   suspend fun postSummaryNotification(context: Context) {
+    if (!BatteryAlertNotifier.canPostNotifications(context)) return
     ensureChannel(context)
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
 
@@ -69,10 +70,12 @@ object DailySummaryScheduler {
     val now = System.currentTimeMillis()
     val todayStart = UsageAnalyticsCalculator.startOfDayMillis(now)
 
+    val priorEvent = dao.getLatestEventBefore(todayStart)
     val todayEvents = dao.observeEventsSince(todayStart).first()
+    val eventsForSummary = if (priorEvent != null) listOf(priorEvent) + todayEvents else todayEvents
     val todaySessions = dao.observeSessionsSince(todayStart).first()
 
-    val sevenDay = UsageAnalyticsCalculator.computeSevenDayUsage(todayEvents, todaySessions, now)
+    val sevenDay = UsageAnalyticsCalculator.computeSevenDayUsage(eventsForSummary, todaySessions, now)
     val todayPoint = sevenDay.lastOrNull()
     val usedText = todayPoint?.batteryPercentUsed?.let { "$it%" }
       ?: context.getString(R.string.value_not_available)
@@ -118,7 +121,11 @@ object DailySummaryScheduler {
       .setContentIntent(openPendingIntent)
       .build()
 
-    manager.notify(NOTIFICATION_ID, notification)
+    try {
+      manager.notify(NOTIFICATION_ID, notification)
+    } catch (_: SecurityException) {
+      // Notification permission revoked between check and post.
+    }
   }
 
   private fun ensureChannel(context: Context) {

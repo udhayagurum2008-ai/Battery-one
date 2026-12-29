@@ -64,6 +64,9 @@
     <string name="monitor_action_start">Start</string>
     <string name="monitor_action_stop">Stop</string>
     <string name="monitor_notification_blocked">Notifications are turned off, so Android may hide alerts and the status notification. Charging sessions can still be saved.</string>
+    <string name="monitor_start_failed">Could not start background monitoring. Please check notification and battery settings.</string>
+    <string name="notif_permission_denied_monitor">Notification permission is required to start background monitoring and deliver alerts.</string>
+    <string name="notif_permission_denied_generic">Notification permission is required to send alerts and summaries.</string>
     <string name="monitor_channel_name">Battery monitoring</string>
     <string name="monitor_channel_description">Shows a quiet status notification while Battery Guard logs battery change events offline.</string>
     <string name="monitor_notif_title">Battery Guard monitoring</string>

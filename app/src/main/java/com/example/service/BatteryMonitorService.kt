@@ -30,6 +30,7 @@ import com.example.data.CyclePreferences
 import com.example.data.MonitorPreferences
 import com.example.data.local.BatteryGuardDatabase
 import com.example.ui.home.BatteryFormatters
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +47,7 @@ class BatteryMonitorService : Service() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val processMutex = Mutex()
 
+  private lateinit var repository: ChargingHistoryRepository
   private lateinit var tracker: BatteryEventTracker
   private lateinit var prefs: MonitorPreferences
   private lateinit var alertPreferences: AlertPreferences
@@ -57,6 +59,8 @@ class BatteryMonitorService : Service() {
   private var lastNotifLevel: Int? = null
   private var lastNotifStatus: ChargeStatus? = null
   private var lastNotifTemp: Float? = null
+  private var lastNotifTimestampMs: Long = 0L
+  private var lastHealthPruneMs: Long = 0L
   private var isReceiverRegistered = false
 
   private val batteryReceiver = object : BroadcastReceiver() {
@@ -69,7 +73,8 @@ class BatteryMonitorService : Service() {
   override fun onCreate() {
     super.onCreate()
     val db = BatteryGuardDatabase.getInstance(applicationContext)
-    tracker = BatteryEventTracker(ChargingHistoryRepository(db.batteryHistoryDao()))
+    repository = ChargingHistoryRepository(db.batteryHistoryDao())
+    tracker = BatteryEventTracker(repository)
     prefs = MonitorPreferences(applicationContext)
     alertPreferences = AlertPreferences(applicationContext)
     cyclePreferences = CyclePreferences(applicationContext)
@@ -78,7 +83,16 @@ class BatteryMonitorService : Service() {
 
     ensureNotificationChannel()
     BatteryAlertNotifier.ensureChannels(applicationContext)
-    startInForeground(initialNotification())
+    val startedForeground = try {
+      startInForeground(initialNotification())
+      true
+    } catch (_: Exception) {
+      prefs.isMonitoringEnabled = false
+      _isRunning.value = false
+      stopSelf()
+      false
+    }
+    if (!startedForeground) return
 
     val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
     val stickyIntent = ContextCompat.registerReceiver(
@@ -99,6 +113,9 @@ class BatteryMonitorService : Service() {
     if (intent?.action == ACTION_STOP) {
       prefs.isMonitoringEnabled = false
       stopMonitoring()
+      return START_NOT_STICKY
+    }
+    if (!isReceiverRegistered) {
       return START_NOT_STICKY
     }
     prefs.isMonitoringEnabled = true
@@ -153,10 +170,11 @@ class BatteryMonitorService : Service() {
       null
     }
 
+    val now = System.currentTimeMillis()
     val reading = BatterySnapshotParser.parse(
       intent = intent,
       currentNowMicroAmps = currentMicroAmps,
-      timestampMillis = System.currentTimeMillis(),
+      timestampMillis = now,
     )
 
     val chargeCounterMicroAh = try {
@@ -168,10 +186,6 @@ class BatteryMonitorService : Service() {
 
     updateNotificationIfChanged(reading)
     cyclePreferences.recordReading(reading)
-    appSettingsPreferences.recordHealthSample(
-      chargeCounterMicroAh = chargeCounterMicroAh,
-      levelPercent = reading.levelPercent,
-    )
 
     val settings = alertPreferences.readSettings()
     val triggeredAlerts = alertEvaluator.evaluate(reading, settings)
@@ -181,21 +195,43 @@ class BatteryMonitorService : Service() {
 
     serviceScope.launch {
       processMutex.withLock {
+        val sampleEntity = appSettingsPreferences.recordHealthSample(
+          chargeCounterMicroAh = chargeCounterMicroAh,
+          levelPercent = reading.levelPercent,
+          timestampMillis = now,
+        )
+        if (sampleEntity != null) {
+          repository.insertHealthSample(sampleEntity)
+        }
+        if (now - lastHealthPruneMs >= HEALTH_PRUNE_INTERVAL_MS) {
+          val cutoff = now - HEALTH_RETENTION_MS
+          if (cutoff > 0L) {
+            repository.pruneHealthSamplesOlderThan(cutoff)
+          }
+          lastHealthPruneMs = now
+        }
         tracker.processReading(reading)
       }
     }
   }
 
   private fun updateNotificationIfChanged(reading: BatteryReading) {
-    if (reading.levelPercent == lastNotifLevel &&
-      reading.status == lastNotifStatus &&
-      reading.temperatureCelsius == lastNotifTemp
-    ) {
-      return
+    val now = reading.updatedAtMillis
+    val levelOrStatusChanged = reading.levelPercent != lastNotifLevel || reading.status != lastNotifStatus
+    val tempChanged = reading.temperatureCelsius != lastNotifTemp
+    val tempDeltaSignificant = when {
+      reading.temperatureCelsius == null && lastNotifTemp == null -> false
+      reading.temperatureCelsius == null || lastNotifTemp == null -> true
+      else -> abs(reading.temperatureCelsius - lastNotifTemp!!) >= MIN_NOTIF_TEMP_DELTA_C
     }
-    lastNotifLevel = reading.levelPercent
-    lastNotifStatus = reading.status
-    lastNotifTemp = reading.temperatureCelsius
+    val throttleElapsed = (now - lastNotifTimestampMs) >= MIN_NOTIF_UPDATE_INTERVAL_MS
+    val shouldNotify = lastNotifTimestampMs == 0L ||
+      levelOrStatusChanged ||
+      tempDeltaSignificant ||
+      (tempChanged && throttleElapsed)
+
+    if (!shouldNotify) return
+    if (!BatteryAlertNotifier.canPostNotifications(this)) return
 
     val levelText = reading.levelPercent?.let { "$it%" } ?: getString(R.string.value_not_available)
     val statusText = when (reading.status) {
@@ -212,7 +248,15 @@ class BatteryMonitorService : Service() {
       getString(R.string.monitor_notif_text_no_temp, levelText, statusText)
     }
 
-    notificationManager.notify(NOTIFICATION_ID, buildNotification(contentText))
+    try {
+      notificationManager.notify(NOTIFICATION_ID, buildNotification(contentText))
+      lastNotifLevel = reading.levelPercent
+      lastNotifStatus = reading.status
+      lastNotifTemp = reading.temperatureCelsius
+      lastNotifTimestampMs = now
+    } catch (_: SecurityException) {
+      // Notifications disabled or revoked concurrently.
+    }
   }
 
   private fun initialNotification(): Notification {
@@ -265,19 +309,26 @@ class BatteryMonitorService : Service() {
     const val ACTION_STOP = "com.example.service.ACTION_STOP_MONITOR"
     private const val CHANNEL_ID = "battery_monitor_channel"
     private const val NOTIFICATION_ID = 1001
+    private const val MIN_NOTIF_TEMP_DELTA_C = 1.0f
+    private const val MIN_NOTIF_UPDATE_INTERVAL_MS = 30_000L
+    private const val HEALTH_PRUNE_INTERVAL_MS = 24L * 60L * 60L * 1000L
+    private const val HEALTH_RETENTION_MS = 365L * 24L * 60L * 60L * 1000L
 
     private val _isRunning = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
     fun start(context: Context): Boolean {
-      MonitorPreferences(context).isMonitoringEnabled = true
+      val monitorPrefs = MonitorPreferences(context)
       val intent = Intent(context, BatteryMonitorService::class.java).apply {
         action = ACTION_START
       }
       return try {
         ContextCompat.startForegroundService(context, intent)
+        monitorPrefs.isMonitoringEnabled = true
         true
       } catch (_: Exception) {
+        monitorPrefs.isMonitoringEnabled = false
+        _isRunning.value = false
         false
       }
     }

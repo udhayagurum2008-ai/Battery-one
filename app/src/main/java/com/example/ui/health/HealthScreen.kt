@@ -45,8 +45,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -82,7 +80,6 @@ import java.util.Locale
 @Composable
 fun HealthScreen(
   viewModel: HealthViewModel,
-  snackbarHostState: SnackbarHostState,
   onExportCsvClick: () -> Unit,
   onPreviewSummaryClick: () -> Unit,
   onEnableSummaryWithPermission: (Boolean) -> Unit,
@@ -98,7 +95,6 @@ fun HealthScreen(
     modifier = modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background,
     contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     topBar = {
       TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(

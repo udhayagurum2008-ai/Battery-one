@@ -34,6 +34,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -108,6 +110,8 @@ fun BatteryGuardApp(
   val isServiceRunning by BatteryMonitorService.isRunning.collectAsStateWithLifecycle()
   val alertSettings by alertsViewModel.settings.collectAsStateWithLifecycle()
   val activeAlarmTitle by BatteryAlertNotifier.activeAlarmTitle.collectAsStateWithLifecycle()
+  val activeAlarmId by BatteryAlertNotifier.activeAlarmId.collectAsStateWithLifecycle()
+  val activeAlarmCount by BatteryAlertNotifier.activeAlarmCount.collectAsStateWithLifecycle()
 
   var currentDestination by rememberSaveable { mutableStateOf(AppDestination.HOME) }
   var pendingNotifAction by rememberSaveable { mutableStateOf<PendingNotificationAction?>(null) }
@@ -121,11 +125,19 @@ fun BatteryGuardApp(
   DisposableEffect(lifecycleOwner, context) {
     val observer = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_RESUME) {
-        notificationsGranted = hasNotificationPermission(context)
+        val notifOk = hasNotificationPermission(context)
+        notificationsGranted = notifOk
         val enabled = MonitorPreferences(context).isMonitoringEnabled
-        monitorEnabledPref = enabled
         if (enabled && !BatteryMonitorService.isRunning.value) {
-          BatteryMonitorService.start(context)
+          val started = BatteryMonitorService.start(context)
+          monitorEnabledPref = started
+          if (!started) {
+            scope.launch {
+              snackbarHostState.showSnackbar(context.getString(R.string.monitor_start_failed))
+            }
+          }
+        } else {
+          monitorEnabledPref = enabled
         }
         usageViewModel.refreshUsageStats()
         healthViewModel.sampleChargeCounterNow()
@@ -144,6 +156,10 @@ fun BatteryGuardApp(
     scope.launch {
       try {
         val (count, csv) = healthViewModel.buildCsvExport()
+        if (count == 0) {
+          snackbarHostState.showSnackbar(context.getString(R.string.export_empty))
+          return@launch
+        }
         withContext(Dispatchers.IO) {
           context.contentResolver.openOutputStream(uri)?.use { stream ->
             stream.write(csv.toByteArray(Charsets.UTF_8))
@@ -156,12 +172,19 @@ fun BatteryGuardApp(
     }
   }
 
+  val startMonitorSafely: () -> Unit = {
+    val started = BatteryMonitorService.start(context)
+    monitorEnabledPref = started
+    if (!started) {
+      scope.launch {
+        snackbarHostState.showSnackbar(context.getString(R.string.monitor_start_failed))
+      }
+    }
+  }
+
   val executeAction: (PendingNotificationAction) -> Unit = { action ->
     when (action) {
-      PendingNotificationAction.START_MONITOR -> {
-        monitorEnabledPref = true
-        BatteryMonitorService.start(context)
-      }
+      PendingNotificationAction.START_MONITOR -> startMonitorSafely()
       PendingNotificationAction.ENABLE_NOTIFICATIONS_ONLY -> Unit
       PendingNotificationAction.TEST_WARM -> BatteryAlertNotifier.showTestWarm(context)
       PendingNotificationAction.TEST_ALARM -> BatteryAlertNotifier.showTestAlarm(context)
@@ -173,23 +196,41 @@ fun BatteryGuardApp(
   val notificationPermissionLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.RequestPermission(),
   ) { granted ->
-    notificationsGranted = granted
+    val notifAllowed = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    notificationsGranted = notifAllowed
     val action = pendingNotifAction
     pendingNotifAction = null
-    if (action == PendingNotificationAction.START_MONITOR) {
-      monitorEnabledPref = true
-      BatteryMonitorService.start(context)
-    } else if (granted && action != null) {
+    if (notifAllowed && action != null) {
       executeAction(action)
+    } else if (action == PendingNotificationAction.START_MONITOR) {
+      monitorEnabledPref = false
+      scope.launch {
+        snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_monitor))
+      }
+    } else if (action != null) {
+      scope.launch {
+        snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_generic))
+      }
     }
   }
 
   val requestWithRationale: (PendingNotificationAction) -> Unit = { action ->
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context)) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasRuntimeNotificationPermission(context)) {
       pendingNotifAction = action
     } else {
-      notificationsGranted = hasNotificationPermission(context)
-      executeAction(action)
+      val notifAllowed = hasNotificationPermission(context)
+      notificationsGranted = notifAllowed
+      if (!notifAllowed && action == PendingNotificationAction.START_MONITOR) {
+        scope.launch {
+          snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_monitor))
+        }
+      } else if (!notifAllowed) {
+        scope.launch {
+          snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_generic))
+        }
+      } else {
+        executeAction(action)
+      }
     }
   }
 
@@ -200,7 +241,8 @@ fun BatteryGuardApp(
 
   val onExportCsvClick: () -> Unit = {
     scope.launch {
-      val (count, _) = healthViewModel.buildCsvExport()
+      // Only query session count before opening the document picker; build CSV once when writing.
+      val count = healthViewModel.getExportSessionCount()
       if (count == 0) {
         snackbarHostState.showSnackbar(context.getString(R.string.export_empty))
       } else {
@@ -210,6 +252,9 @@ fun BatteryGuardApp(
   }
 
   val isMonitoringActive = isServiceRunning || monitorEnabledPref
+  val onDismissActiveAlarm: () -> Unit = {
+    BatteryAlertNotifier.dismissAlarm(context, activeAlarmId)
+  }
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useNavRail = maxWidth >= 600.dp
@@ -218,6 +263,7 @@ fun BatteryGuardApp(
       Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
       ) { innerPadding ->
         Row(
           modifier = Modifier
@@ -248,19 +294,19 @@ fun BatteryGuardApp(
               historyViewModel = historyViewModel,
               alertsViewModel = alertsViewModel,
               healthViewModel = healthViewModel,
-              snackbarHostState = snackbarHostState,
               warmThresholdC = alertSettings.warmTempLimitC,
               hotThresholdC = alertSettings.hotTempLimitC,
               isMonitoringActive = isMonitoringActive,
               notificationsGranted = notificationsGranted,
               activeAlarmTitle = activeAlarmTitle,
+              activeAlarmCount = activeAlarmCount,
               onStartMonitoring = { requestWithRationale(PendingNotificationAction.START_MONITOR) },
               onStopMonitoring = onStopMonitoringClick,
               onRequestNotifications = {
                 requestWithRationale(PendingNotificationAction.ENABLE_NOTIFICATIONS_ONLY)
               },
               onOpenUsageAccessSettings = { openUsageAccessSettings(context) },
-              onDismissAlarm = { BatteryAlertNotifier.dismissAlarm(context) },
+              onDismissAlarm = onDismissActiveAlarm,
               onTestWarmAlert = { requestWithRationale(PendingNotificationAction.TEST_WARM) },
               onTestLoudAlarm = { requestWithRationale(PendingNotificationAction.TEST_ALARM) },
               onExportCsvClick = onExportCsvClick,
@@ -283,6 +329,7 @@ fun BatteryGuardApp(
       Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
           NavigationBar(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -313,19 +360,19 @@ fun BatteryGuardApp(
             historyViewModel = historyViewModel,
             alertsViewModel = alertsViewModel,
             healthViewModel = healthViewModel,
-            snackbarHostState = snackbarHostState,
             warmThresholdC = alertSettings.warmTempLimitC,
             hotThresholdC = alertSettings.hotTempLimitC,
             isMonitoringActive = isMonitoringActive,
             notificationsGranted = notificationsGranted,
             activeAlarmTitle = activeAlarmTitle,
+            activeAlarmCount = activeAlarmCount,
             onStartMonitoring = { requestWithRationale(PendingNotificationAction.START_MONITOR) },
             onStopMonitoring = onStopMonitoringClick,
             onRequestNotifications = {
               requestWithRationale(PendingNotificationAction.ENABLE_NOTIFICATIONS_ONLY)
             },
             onOpenUsageAccessSettings = { openUsageAccessSettings(context) },
-            onDismissAlarm = { BatteryAlertNotifier.dismissAlarm(context) },
+            onDismissAlarm = onDismissActiveAlarm,
             onTestWarmAlert = { requestWithRationale(PendingNotificationAction.TEST_WARM) },
             onTestLoudAlarm = { requestWithRationale(PendingNotificationAction.TEST_ALARM) },
             onExportCsvClick = onExportCsvClick,
@@ -400,12 +447,12 @@ private fun DestinationContent(
   historyViewModel: HistoryViewModel,
   alertsViewModel: AlertsViewModel,
   healthViewModel: HealthViewModel,
-  snackbarHostState: SnackbarHostState,
   warmThresholdC: Int,
   hotThresholdC: Int,
   isMonitoringActive: Boolean,
   notificationsGranted: Boolean,
   activeAlarmTitle: String?,
+  activeAlarmCount: Int,
   onStartMonitoring: () -> Unit,
   onStopMonitoring: () -> Unit,
   onRequestNotifications: () -> Unit,
@@ -418,6 +465,12 @@ private fun DestinationContent(
   onEnableSummaryToggle: (Boolean) -> Unit,
   onNavigateHome: () -> Unit,
 ) {
+  val formattedAlarmTitle = if (activeAlarmTitle != null && activeAlarmCount > 1) {
+    "$activeAlarmTitle (+${activeAlarmCount - 1})"
+  } else {
+    activeAlarmTitle
+  }
+
   when (destination) {
     AppDestination.HOME -> {
       HomeScreen(
@@ -425,9 +478,9 @@ private fun DestinationContent(
         warmThresholdC = warmThresholdC,
         hotThresholdC = hotThresholdC,
         topBanner = {
-          if (activeAlarmTitle != null) {
+          if (formattedAlarmTitle != null) {
             ActiveAlarmBanner(
-              title = activeAlarmTitle,
+              title = formattedAlarmTitle,
               onStopAlarm = onDismissAlarm,
             )
           }
@@ -460,7 +513,7 @@ private fun DestinationContent(
         viewModel = alertsViewModel,
         isMonitoringActive = isMonitoringActive,
         notificationsGranted = notificationsGranted,
-        activeAlarmTitle = activeAlarmTitle,
+        activeAlarmTitle = formattedAlarmTitle,
         onStartMonitoring = onStartMonitoring,
         onRequestNotifications = onRequestNotifications,
         onDismissAlarm = onDismissAlarm,
@@ -472,7 +525,6 @@ private fun DestinationContent(
     AppDestination.HEALTH -> {
       HealthScreen(
         viewModel = healthViewModel,
-        snackbarHostState = snackbarHostState,
         onExportCsvClick = onExportCsvClick,
         onPreviewSummaryClick = onPreviewSummaryClick,
         onEnableSummaryWithPermission = onEnableSummaryToggle,
@@ -504,13 +556,15 @@ private fun openUsageAccessSettings(context: Context) {
   }
 }
 
-private fun hasNotificationPermission(context: Context): Boolean {
-  return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+private fun hasRuntimeNotificationPermission(context: Context): Boolean {
+  return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
     ContextCompat.checkSelfPermission(
       context,
       Manifest.permission.POST_NOTIFICATIONS,
     ) == PackageManager.PERMISSION_GRANTED
-  } else {
-    true
-  }
+}
+
+private fun hasNotificationPermission(context: Context): Boolean {
+  return hasRuntimeNotificationPermission(context) &&
+    NotificationManagerCompat.from(context).areNotificationsEnabled()
 }

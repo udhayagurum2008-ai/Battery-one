@@ -180,7 +180,7 @@
     <string name="health_trend_title">Battery health trend</string>
     <string name="health_trend_subtitle_pct">Estimated % of original capacity over time</string>
     <string name="health_trend_subtitle_mah">Estimated full capacity (mAh) over time</string>
-    <string name="health_trend_empty">Collect at least 2 valid samples (at 50%%+ battery) to view your trend chart.</string>
+    <string name="health_trend_empty">Collect at least 2 valid samples (at 50%+ battery) to view your trend chart.</string>
     <string name="health_trend_samples">%1$d samples</string>
     <string name="health_trend_chart_cd">Battery health trend line chart</string>
 

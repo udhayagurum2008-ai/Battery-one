@@ -365,6 +365,8 @@ fun BatteryGuardApp(
             healthViewModel = healthViewModel,
             warmThresholdC = alertSettings.warmTempLimitC,
             hotThresholdC = alertSettings.hotTempLimitC,
+            designCapacityMah = healthUiState.settings.designCapacityMah,
+            estimatedCapacityMah = healthUiState.settings.estimatedCapacityMah,
             isMonitoringActive = isMonitoringActive,
             notificationsGranted = notificationsGranted,
             activeAlarmTitle = activeAlarmTitle,

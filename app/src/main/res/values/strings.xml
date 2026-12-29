@@ -119,7 +119,7 @@
     <string name="alerts_charge_section_title">Charge level alarms</string>
     <string name="alerts_charge_section_desc">Rings once per charging session when your target level is reached.</string>
     <string name="alerts_charge_limit_label">Custom charge alarm</string>
-    <string name="alerts_charge_limit_desc">Set your preferred unplug target between 60% and 100%.</string>
+    <string name="alerts_charge_limit_desc" formatted="false">Set your preferred unplug target between 60% and 100%.</string>
     <string name="alerts_charge_limit_value">%1$d%%</string>
     <string name="alerts_80_label">80% charge alarm</string>
     <string name="alerts_80_desc">Helps reduce battery wear from frequent full charges.</string>
@@ -243,13 +243,13 @@
     <string name="health_dialog_error">Enter a valid value between 1000 and 15000 mAh.</string>
     <string name="health_dialog_save">Save</string>
     <string name="health_dialog_cancel">Cancel</string>
-    <string name="health_scale_note">Excellent 90%+ • Good 80–89% • Fair 70–79% • Poor below 70%</string>
+    <string name="health_scale_note" formatted="false">Excellent 90%+ • Good 80–89% • Fair 70–79% • Poor below 70%</string>
 
     <!-- Phase 5: Tips -->
     <string name="tips_title">Battery care tips</string>
     <string name="tip_1">Unplug around 80% when you do not need a full day’s charge to reduce long-term wear.</string>
     <string name="tip_2">Avoid heavy gaming or fast charging when the phone feels warm (40°C or higher).</string>
-    <string name="tip_3">Try not to leave the battery draining to 0% or sitting at 100% overnight in hot places.</string>
+    <string name="tip_3" formatted="false">Try not to leave the battery draining to 0% or sitting at 100% overnight in hot places.</string>
     <string name="tip_4">Use certified chargers and cables to keep voltage and temperature steady.</string>
 
     <!-- Phase 5: Settings (Dark Mode, Daily Summary, CSV Export) -->

@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -103,6 +104,7 @@ fun BatteryGuardApp(
   healthViewModel: HealthViewModel,
 ) {
   val context = LocalContext.current
+  val resources = LocalResources.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -134,7 +136,7 @@ fun BatteryGuardApp(
           monitorEnabledPref = started
           if (!started) {
             scope.launch {
-              snackbarHostState.showSnackbar(context.getString(R.string.monitor_start_failed))
+              snackbarHostState.showSnackbar(resources.getString(R.string.monitor_start_failed))
             }
           }
         } else {
@@ -158,7 +160,7 @@ fun BatteryGuardApp(
       try {
         val (count, csv) = healthViewModel.buildCsvExport()
         if (count == 0) {
-          snackbarHostState.showSnackbar(context.getString(R.string.export_empty))
+          snackbarHostState.showSnackbar(resources.getString(R.string.export_empty))
           return@launch
         }
         withContext(Dispatchers.IO) {
@@ -166,9 +168,9 @@ fun BatteryGuardApp(
             stream.write(csv.toByteArray(Charsets.UTF_8))
           } ?: error("Output stream unavailable")
         }
-        snackbarHostState.showSnackbar(context.getString(R.string.export_success, count))
+        snackbarHostState.showSnackbar(resources.getString(R.string.export_success, count))
       } catch (_: Exception) {
-        snackbarHostState.showSnackbar(context.getString(R.string.export_error))
+        snackbarHostState.showSnackbar(resources.getString(R.string.export_error))
       }
     }
   }
@@ -178,7 +180,7 @@ fun BatteryGuardApp(
     monitorEnabledPref = started
     if (!started) {
       scope.launch {
-        snackbarHostState.showSnackbar(context.getString(R.string.monitor_start_failed))
+        snackbarHostState.showSnackbar(resources.getString(R.string.monitor_start_failed))
       }
     }
   }
@@ -206,11 +208,11 @@ fun BatteryGuardApp(
     } else if (action == PendingNotificationAction.START_MONITOR) {
       monitorEnabledPref = false
       scope.launch {
-        snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_monitor))
+        snackbarHostState.showSnackbar(resources.getString(R.string.notif_permission_denied_monitor))
       }
     } else if (action != null) {
       scope.launch {
-        snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_generic))
+        snackbarHostState.showSnackbar(resources.getString(R.string.notif_permission_denied_generic))
       }
     }
   }
@@ -223,11 +225,11 @@ fun BatteryGuardApp(
       notificationsGranted = notifAllowed
       if (!notifAllowed && action == PendingNotificationAction.START_MONITOR) {
         scope.launch {
-          snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_monitor))
+          snackbarHostState.showSnackbar(resources.getString(R.string.notif_permission_denied_monitor))
         }
       } else if (!notifAllowed) {
         scope.launch {
-          snackbarHostState.showSnackbar(context.getString(R.string.notif_permission_denied_generic))
+          snackbarHostState.showSnackbar(resources.getString(R.string.notif_permission_denied_generic))
         }
       } else {
         executeAction(action)
@@ -245,7 +247,7 @@ fun BatteryGuardApp(
       // Only query session count before opening the document picker; build CSV once when writing.
       val count = healthViewModel.getExportSessionCount()
       if (count == 0) {
-        snackbarHostState.showSnackbar(context.getString(R.string.export_empty))
+        snackbarHostState.showSnackbar(resources.getString(R.string.export_empty))
       } else {
         exportCsvLauncher.launch("battery_guard_history.csv")
       }

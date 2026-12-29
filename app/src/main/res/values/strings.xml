@@ -64,6 +64,9 @@
     <string name="monitor_action_start">Start</string>
     <string name="monitor_action_stop">Stop</string>
     <string name="monitor_notification_blocked">Notifications are turned off, so Android may hide alerts and the status notification. Charging sessions can still be saved.</string>
+    <string name="monitor_start_failed">Could not start background monitoring. Please check notification and battery settings.</string>
+    <string name="notif_permission_denied_monitor">Notification permission is required to start background monitoring and deliver alerts.</string>
+    <string name="notif_permission_denied_generic">Notification permission is required to send alerts and summaries.</string>
     <string name="monitor_channel_name">Battery monitoring</string>
     <string name="monitor_channel_description">Shows a quiet status notification while Battery Guard logs battery change events offline.</string>
     <string name="monitor_notif_title">Battery Guard monitoring</string>
@@ -114,10 +117,13 @@
     <string name="alerts_increase_cd">Increase %1$s</string>
     <string name="alerts_reset_defaults">Reset to 40 °C / 45 °C</string>
     <string name="alerts_charge_section_title">Charge level alarms</string>
-    <string name="alerts_charge_section_desc">Rings once per charging session when the target level is reached.</string>
-    <string name="alerts_80_label">80% charge alarm</string>
+    <string name="alerts_charge_section_desc">Rings once per charging session when your target level is reached.</string>
+    <string name="alerts_charge_limit_label">Custom charge alarm</string>
+    <string name="alerts_charge_limit_desc" formatted="false">Set your preferred unplug target between 60% and 100%.</string>
+    <string name="alerts_charge_limit_value">%1$d%%</string>
+    <string name="alerts_80_label" formatted="false">80% charge alarm</string>
     <string name="alerts_80_desc">Helps reduce battery wear from frequent full charges.</string>
-    <string name="alerts_100_label">100% full alarm</string>
+    <string name="alerts_100_label" formatted="false">100% full alarm</string>
     <string name="alerts_100_desc">Reminds you to unplug once charging is complete.</string>
     <string name="alerts_test_section_title">Test notifications</string>
     <string name="alerts_test_section_desc">Preview how alerts look and sound on your phone without waiting for a real threshold.</string>
@@ -141,11 +147,42 @@
     <string name="notif_hot_title">Too hot! Stop using and unplug the charger</string>
     <string name="notif_hot_body">Battery temperature reached %1$s (limit: %2$d °C).</string>
     <string name="notif_hot_test_body">Test alarm — tap Dismiss to silence.</string>
+    <string name="notif_charge_limit_title">Battery reached %1$d%%</string>
+    <string name="notif_charge_limit_body">Current charge level is %1$d%% (target: %2$d%%). You can unplug now to reduce wear.</string>
     <string name="notif_charge_80_title">Battery reached 80%</string>
     <string name="notif_charge_80_body">Current charge level is %1$d%%. You can unplug now to reduce wear.</string>
     <string name="notif_charge_100_title">Battery fully charged (100%)</string>
     <string name="notif_charge_100_body">Charging is complete. Unplug your charger when ready.</string>
     <string name="notif_action_dismiss">Dismiss</string>
+
+    <!-- Power & ETA telemetry -->
+    <string name="label_power">Power</string>
+    <string name="power_note_fast">Fast charging</string>
+    <string name="power_note_standard">Standard charging</string>
+    <string name="power_note_slow">Slow / trickle</string>
+    <string name="power_note_discharging">Current power draw</string>
+    <string name="power_note_unavailable">Sensor not reported</string>
+    <string name="eta_to_full">~%1$s to full</string>
+    <string name="eta_remaining">~%1$s remaining</string>
+    <string name="eta_set_capacity_hint">Set capacity in Health for ETA</string>
+    <string name="eta_unavailable">Estimate unavailable</string>
+
+    <!-- Session charging speed chart -->
+    <string name="history_speed_chart_title">Charging speed</string>
+    <string name="history_speed_chart_toggle_show">Show speed chart</string>
+    <string name="history_speed_chart_toggle_hide">Hide speed chart</string>
+    <string name="history_speed_chart_empty">Not enough live wattage readings were reported for this session.</string>
+    <string name="history_speed_peak">Peak %1$s</string>
+    <string name="history_speed_avg">Avg %1$s</string>
+    <string name="history_speed_chart_cd">Charging speed wattage chart for session</string>
+
+    <!-- Health trend chart -->
+    <string name="health_trend_title">Battery health trend</string>
+    <string name="health_trend_subtitle_pct">Estimated % of original capacity over time</string>
+    <string name="health_trend_subtitle_mah">Estimated full capacity (mAh) over time</string>
+    <string name="health_trend_empty" formatted="false">Collect at least 2 valid samples (at 50%+ battery) to view your trend chart.</string>
+    <string name="health_trend_samples">%1$d samples</string>
+    <string name="health_trend_chart_cd">Battery health trend line chart</string>
 
     <!-- Phase 4: Usage and Cycles -->
     <string name="usage_title">Usage &amp; cycles</string>
@@ -153,7 +190,7 @@
     <string name="usage_refresh_cd">Refresh usage data</string>
     <string name="usage_cycle_card_title">Cycle count</string>
     <string name="usage_cycle_source_system">System hardware value (Android 14+)</string>
-    <string name="usage_cycle_source_install">Cycles since install (100% charged = 1 cycle)</string>
+    <string name="usage_cycle_source_install" formatted="false">Cycles since install (100% charged = 1 cycle)</string>
     <string name="usage_cycle_install_progress">%1$d%% total charged since install</string>
     <string name="usage_cycle_unit_plural">cycles</string>
     <string name="usage_cycle_unit_singular">cycle</string>
@@ -206,13 +243,13 @@
     <string name="health_dialog_error">Enter a valid value between 1000 and 15000 mAh.</string>
     <string name="health_dialog_save">Save</string>
     <string name="health_dialog_cancel">Cancel</string>
-    <string name="health_scale_note">Excellent 90%+ • Good 80–89% • Fair 70–79% • Poor below 70%</string>
+    <string name="health_scale_note" formatted="false">Excellent 90%+ • Good 80–89% • Fair 70–79% • Poor below 70%</string>
 
     <!-- Phase 5: Tips -->
     <string name="tips_title">Battery care tips</string>
     <string name="tip_1">Unplug around 80% when you do not need a full day’s charge to reduce long-term wear.</string>
     <string name="tip_2">Avoid heavy gaming or fast charging when the phone feels warm (40°C or higher).</string>
-    <string name="tip_3">Try not to leave the battery draining to 0% or sitting at 100% overnight in hot places.</string>
+    <string name="tip_3" formatted="false">Try not to leave the battery draining to 0% or sitting at 100% overnight in hot places.</string>
     <string name="tip_4">Use certified chargers and cables to keep voltage and temperature steady.</string>
 
     <!-- Phase 5: Settings (Dark Mode, Daily Summary, CSV Export) -->
